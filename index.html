@@ -1,0 +1,2868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KushalKart — 3D Digital Showroom</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #14110F;
+      --surface: #1E1916;
+      --glass: rgba(26, 21, 18, 0.72);
+      --glass-hi: rgba(38, 31, 26, 0.86);
+      --amber: #F2A65A;
+      --amber-deep: #D9822B;
+      --ivory: #F4EDE4;
+      --stone: #A3988C;
+      --edge: rgba(244, 237, 228, 0.14);
+      --edge-hi: rgba(242, 166, 90, 0.45);
+      --danger: #E06C75;
+      --success: #6EC48B;
+      --display: "Cormorant Garamond", Georgia, serif;
+      --body: "Inter", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ivory);
+      font-family: var(--body);
+      font-size: 15px;
+      line-height: 1.5;
+      overflow-x: clip;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    /* ==================== FULL-SCREEN 3D STAGE CANVAS ==================== */
+    #stageCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+    #cardsCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 6;
+      pointer-events: none;
+      display: block;
+    }
+    body.no-webgl #stageCanvas,
+    body.no-webgl #cardsCanvas { display: none; }
+
+    /* ==================== TOP FLOATING GLASS NAV ==================== */
+    .topbar {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1320px, calc(100vw - 28px));
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--edge);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ivory);
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+    .brand-name {
+      font-family: var(--display);
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .brand-name span { color: var(--amber); }
+    .brand-tag {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--stone);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-pill {
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(244, 237, 228, 0.8);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: 0.2s ease;
+    }
+    .nav-pill:hover, .nav-pill.active {
+      color: var(--ivory);
+      background: rgba(244, 237, 228, 0.08);
+      border-color: var(--edge);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .zone-indicator {
+      font-size: 12px;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(242, 166, 90, 0.1);
+      border: 1px solid rgba(242, 166, 90, 0.24);
+      white-space: nowrap;
+    }
+    .cart-trigger {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--edge-hi);
+      background: rgba(242, 166, 90, 0.14);
+      color: var(--ivory);
+      font-weight: 600;
+      font-size: 13px;
+      transition: 0.2s ease;
+    }
+    .cart-trigger:hover { background: rgba(242, 166, 90, 0.24); }
+    .cart-badge {
+      background: var(--amber);
+      color: #14110F;
+      font-weight: 700;
+      font-size: 11px;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0 5px;
+    }
+
+    /* ==================== SCROLLABLE 3D EXPERIENCE ==================== */
+    .experience { position: relative; z-index: 5; }
+
+    /* HERO */
+    .hero-section {
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-end;
+      padding: 120px clamp(20px, 6vw, 84px) clamp(52px, 8vh, 88px);
+      position: relative;
+    }
+    .hero-content {
+      max-width: 560px;
+      background: linear-gradient(145deg, rgba(20, 17, 15, 0.78), rgba(20, 17, 15, 0.45));
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--edge);
+      border-radius: 24px;
+      padding: clamp(24px, 3vw, 38px);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin: 0 0 10px;
+      font-weight: 600;
+    }
+    .hero-content h1 {
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: clamp(42px, 5.2vw, 68px);
+      line-height: 0.96;
+      letter-spacing: -0.02em;
+      margin: 0 0 14px;
+    }
+    .hero-copy {
+      color: rgba(244, 237, 228, 0.82);
+      font-size: 16px;
+      margin: 0 0 24px;
+    }
+    .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+
+    .btn-primary {
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 26px;
+      background: linear-gradient(135deg, #F5B873, #E08A3C);
+      color: #14110F;
+      font-weight: 600;
+      font-size: 14px;
+      box-shadow: 0 10px 28px rgba(242, 166, 90, 0.3);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(242, 166, 90, 0.42); }
+    .btn-ghost {
+      border: 1px solid var(--edge);
+      background: rgba(244, 237, 228, 0.06);
+      color: var(--ivory);
+      border-radius: 999px;
+      padding: 12px 22px;
+      font-weight: 500;
+      font-size: 14px;
+      transition: 0.2s ease;
+    }
+    .btn-ghost:hover { background: rgba(244, 237, 228, 0.14); border-color: rgba(244, 237, 228, 0.35); }
+
+    .scroll-cue {
+      position: absolute;
+      right: clamp(20px, 5vw, 64px);
+      bottom: 42px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--stone);
+    }
+    .scroll-line {
+      width: 48px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--amber), transparent);
+    }
+
+    /* ==================== SCROLL-DRIVEN 3D JOURNEY ZONES ==================== */
+    .journey-wrap {
+      position: relative;
+    }
+    .journey-rail {
+      position: fixed;
+      right: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .journey-rail.visible { opacity: 1; pointer-events: auto; }
+    .rail-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 237, 228, 0.4);
+      background: transparent;
+      padding: 0;
+      transition: 0.25s ease;
+    }
+    .rail-dot.active {
+      background: var(--amber);
+      border-color: var(--amber);
+      transform: scale(1.35);
+      box-shadow: 0 0 12px rgba(242, 166, 90, 0.7);
+    }
+
+    .journey-zone {
+      min-height: 92vh;
+      display: flex;
+      align-items: center;
+      padding: 80px clamp(20px, 6vw, 88px);
+    }
+    .journey-zone.right { justify-content: flex-end; }
+    .zone-card {
+      width: min(440px, 100%);
+      background: var(--glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--edge);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.5);
+      opacity: 0.15;
+      transform: translateY(24px);
+      transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s ease;
+    }
+    .journey-zone.in-view .zone-card {
+      opacity: 1;
+      transform: translateY(0);
+      border-color: var(--edge-hi);
+    }
+    .zone-card h2 {
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: clamp(32px, 3.6vw, 44px);
+      line-height: 1.04;
+      margin: 0 0 8px;
+    }
+    .zone-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+    .zone-price { font-size: 24px; font-weight: 600; color: var(--amber); }
+    .zone-mrp { font-size: 14px; color: var(--stone); text-decoration: line-through; }
+    .zone-desc { color: rgba(244, 237, 228, 0.78); font-size: 14px; margin: 0 0 20px; }
+    .zone-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* ==================== SHOWROOM COLLECTION (ALL 24 ITEMS ON 3D PEDESTALS) ==================== */
+    .collection-section {
+      position: relative;
+      z-index: 5;
+      background: linear-gradient(180deg, rgba(20, 17, 15, 0) 0%, rgba(20, 17, 15, 0.94) 110px, #14110F 220px);
+      padding: 96px clamp(18px, 4vw, 56px) 100px;
+    }
+    .collection-inner { max-width: 1360px; margin: 0 auto; }
+
+    .collection-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 28px;
+    }
+    .collection-head h2 {
+      font-family: var(--display);
+      font-size: clamp(36px, 4.4vw, 54px);
+      font-weight: 500;
+      margin: 0;
+      line-height: 1;
+    }
+
+    .filters-bar {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--edge);
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-bottom: 28px;
+      display: grid;
+      gap: 14px;
+    }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .chip-label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--stone); margin-right: 4px; }
+    .f-chip {
+      border: 1px solid var(--edge);
+      background: rgba(244, 237, 228, 0.04);
+      color: rgba(244, 237, 228, 0.8);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: 0.18s ease;
+    }
+    .f-chip:hover { border-color: rgba(244, 237, 228, 0.35); color: var(--ivory); }
+    .f-chip.active {
+      background: var(--amber);
+      color: #14110F;
+      border-color: var(--amber);
+      font-weight: 600;
+    }
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(20, 17, 15, 0.65);
+      border: 1px solid var(--edge);
+      border-radius: 999px;
+      padding: 7px 14px;
+      min-width: 240px;
+    }
+    .search-box input {
+      border: 0;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-size: 13px;
+      color: var(--ivory);
+    }
+
+    .pedestal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .p-card {
+      position: relative;
+      border-radius: 20px;
+      background: linear-gradient(165deg, rgba(36, 30, 26, 0.72), rgba(20, 17, 15, 0.86));
+      border: 1px solid var(--edge);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease, opacity 0.35s ease;
+      overflow: hidden;
+    }
+    .p-card:hover {
+      transform: translateY(-6px);
+      border-color: var(--edge-hi);
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55), 0 0 36px rgba(242, 166, 90, 0.12);
+    }
+    .p-card.entering {
+      animation: cardIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(18px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .card-3d-stage {
+      height: 220px;
+      border-radius: 14px;
+      position: relative;
+      cursor: pointer;
+      background: radial-gradient(circle at 50% 60%, rgba(242, 166, 90, 0.12), rgba(12, 10, 9, 0.55) 70%);
+      border: 1px solid rgba(244, 237, 228, 0.06);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .card-3d-stage img.fallback-photo {
+      display: none;
+      max-width: 82%;
+      max-height: 82%;
+      object-fit: contain;
+    }
+    body.no-webgl .card-3d-stage img.fallback-photo { display: block; }
+
+    .p-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(20, 17, 15, 0.78);
+      border: 1px solid var(--edge-hi);
+      color: var(--amber);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .p-360-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--stone);
+      pointer-events: none;
+    }
+
+    .p-meta { padding-top: 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .p-cat { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--stone); }
+    .p-title {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.15;
+      cursor: pointer;
+    }
+    .p-title:hover { color: var(--amber); }
+    .p-sub { font-size: 12px; color: rgba(244, 237, 228, 0.68); margin: 0; }
+
+    .p-swatches { display: flex; gap: 6px; margin: 4px 0; }
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 0;
+    }
+    .swatch.active { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+    .p-foot {
+      margin-top: auto;
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .p-price { font-size: 18px; font-weight: 600; color: var(--ivory); }
+    .p-mrp { font-size: 12px; color: var(--stone); text-decoration: line-through; margin-left: 6px; }
+    .p-add-btn {
+      border: 1px solid var(--edge-hi);
+      background: rgba(242, 166, 90, 0.15);
+      color: var(--amber);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: 0.2s ease;
+    }
+    .p-add-btn:hover { background: var(--amber); color: #14110F; }
+
+    /* ==================== 360° PRODUCT DETAIL MODAL ==================== */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 8, 7, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .pdp-modal {
+      position: fixed;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -48%) scale(0.97);
+      width: min(1160px, calc(100vw - 24px));
+      max-height: calc(100vh - 28px);
+      background: #1A1613;
+      border: 1px solid var(--edge);
+      border-radius: 24px;
+      z-index: 70;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      overflow: hidden;
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.75);
+    }
+    .pdp-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .pdp-viewer {
+      position: relative;
+      min-height: 520px;
+      background: radial-gradient(circle at 50% 45%, #2D241E, #120F0D 75%);
+      overflow: hidden;
+    }
+    .pdp-viewer.ar-room {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(255, 224, 180, 0.14), transparent 55%),
+        linear-gradient(180deg, #2d2219 0%, #3a2a1e 58%, #1e150f 58.5%, #120c08 100%);
+    }
+    #arVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    .pdp-viewer.ar-live #arVideo { display: block; }
+    #pdpCanvas {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #pdpCanvas:active { cursor: grabbing; }
+    .pdp-2d-fallback {
+      display: none;
+      position: absolute;
+      inset: 0;
+      place-items: center;
+      padding: 40px;
+    }
+    body.no-webgl .pdp-2d-fallback { display: grid; }
+    body.no-webgl #pdpCanvas { display: none; }
+    .pdp-2d-fallback img { max-width: 75%; max-height: 75%; object-fit: contain; }
+
+    .pdp-viewer-bar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .pdp-viewer-bar > * { pointer-events: auto; }
+    .viewer-hint {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(244, 237, 228, 0.72);
+      background: rgba(20, 17, 15, 0.65);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--edge);
+    }
+
+    /* Hotspots */
+    .hotspot-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .hotspot-dot {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      margin: -11px 0 0 -11px;
+      border-radius: 999px;
+      border: 2px solid var(--ivory);
+      background: rgba(242, 166, 90, 0.9);
+      box-shadow: 0 0 0 6px rgba(242, 166, 90, 0.25);
+      pointer-events: auto;
+      transition: transform 0.2s ease;
+    }
+    .hotspot-dot:hover, .hotspot-dot.active { transform: scale(1.22); }
+    .hotspot-note {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      max-width: 260px;
+      background: rgba(20, 17, 15, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--edge-hi);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 12px;
+      z-index: 6;
+      display: none;
+    }
+    .hotspot-note.open { display: block; }
+    .hotspot-note strong { display: block; color: var(--amber); margin-bottom: 3px; }
+
+    /* Sticky Price & Details Panel */
+    .pdp-panel {
+      padding: 28px;
+      overflow-y: auto;
+      max-height: calc(100vh - 28px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      border-left: 1px solid var(--edge);
+    }
+    .pdp-close-row { display: flex; justify-content: space-between; align-items: center; }
+    .icon-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--edge);
+      background: rgba(244, 237, 228, 0.06);
+      color: var(--ivory);
+      display: grid;
+      place-items: center;
+    }
+    .pdp-panel h2 {
+      font-family: var(--display);
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1.08;
+      margin: 0;
+    }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .mat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--edge);
+      background: rgba(244, 237, 228, 0.04);
+      font-size: 12px;
+    }
+    .mat-pill.active { border-color: var(--amber); background: rgba(242, 166, 90, 0.14); color: var(--ivory); }
+
+    .pdp-specs {
+      border-top: 1px solid var(--edge);
+      border-bottom: 1px solid var(--edge);
+      padding: 12px 0;
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .spec-line { display: flex; justify-content: space-between; gap: 10px; }
+    .spec-line span:first-child { color: var(--stone); }
+
+    .pdp-sticky-buy {
+      margin-top: auto;
+      padding-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    /* ==================== CART DRAWER & CHECKOUT ==================== */
+    .cart-drawer {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      bottom: 14px;
+      width: min(440px, calc(100vw - 28px));
+      background: rgba(24, 20, 17, 0.92);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--edge);
+      border-radius: 22px;
+      z-index: 80;
+      transform: translateX(110%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+    }
+    .cart-drawer.open { transform: translateX(0); }
+    .drawer-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--edge);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .drawer-head h3 { font-family: var(--display); font-size: 28px; font-weight: 500; margin: 0; }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 14px 20px; }
+    .cart-item {
+      display: grid;
+      grid-template-columns: 72px 1fr auto;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--edge);
+      align-items: center;
+    }
+    .cart-3d-thumb {
+      width: 72px;
+      height: 72px;
+      border-radius: 12px;
+      background: radial-gradient(circle, rgba(242, 166, 90, 0.16), rgba(14, 12, 10, 0.8));
+      border: 1px solid var(--edge);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .cart-3d-thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .qty-ctrl {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--edge);
+      border-radius: 999px;
+      margin-top: 6px;
+    }
+    .qty-ctrl button { width: 26px; height: 26px; border: 0; background: transparent; }
+    .qty-ctrl span { padding: 0 8px; font-size: 13px; }
+    .drawer-foot {
+      padding: 16px 20px 20px;
+      border-top: 1px solid var(--edge);
+      background: rgba(18, 15, 13, 0.85);
+    }
+    .total-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+    .total-row.grand { font-size: 18px; font-weight: 700; color: var(--amber); margin-top: 8px; }
+
+    /* Checkout Modal */
+    .checkout-modal {
+      position: fixed;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -48%) scale(0.97);
+      width: min(620px, calc(100vw - 24px));
+      max-height: calc(100vh - 28px);
+      background: #1A1613;
+      border: 1px solid var(--edge);
+      border-radius: 24px;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s ease;
+      overflow-y: auto;
+      padding: 26px;
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.8);
+    }
+    .checkout-modal.open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+    .field { display: grid; gap: 5px; font-size: 12px; color: var(--stone); }
+    .field.full { grid-column: 1 / -1; }
+    .field input, .field select {
+      border: 1px solid var(--edge);
+      background: rgba(20, 17, 15, 0.75);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--ivory);
+    }
+    #celebrateCanvas {
+      width: 100%;
+      height: 220px;
+      border-radius: 16px;
+      background: radial-gradient(circle, rgba(242, 166, 90, 0.16), #120F0D 75%);
+      display: block;
+      margin-bottom: 14px;
+    }
+
+    /* Fly-to-Cart 3D Orb */
+    .fly-orb {
+      position: fixed;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 30%, #FFE2B5, var(--amber) 55%, #9B5416);
+      box-shadow: 0 0 24px rgba(242, 166, 90, 0.85);
+      z-index: 120;
+      pointer-events: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(26, 21, 18, 0.92);
+      border: 1px solid var(--edge-hi);
+      color: var(--ivory);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      z-index: 130;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 920px) {
+      .pdp-modal { grid-template-columns: 1fr; overflow-y: auto; }
+      .pdp-viewer { min-height: 340px; }
+      .pdp-panel { max-height: none; border-left: 0; border-top: 1px solid var(--edge); }
+      .nav-links, .zone-indicator { display: none; }
+    }
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .journey-zone { min-height: 78vh; padding: 60px 16px; }
+      .scroll-cue { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Live 3D Showroom Canvas & Scissor Pedestal Canvas -->
+  <canvas id="stageCanvas" aria-hidden="true"></canvas>
+  <canvas id="cardsCanvas" aria-hidden="true"></canvas>
+
+  <!-- Floating Glass Header -->
+  <header class="topbar">
+    <button class="brand" id="homeBrandBtn" aria-label="KushalKart Home">
+      <span class="brand-name">Kushal<span>Kart</span></span>
+      <span class="brand-tag">3D Atelier</span>
+    </button>
+
+    <nav class="nav-links" aria-label="Showroom navigation">
+      <button class="nav-pill active" data-jump="#hero">Entrance</button>
+      <button class="nav-pill" data-jump="#journey">3D Journey</button>
+      <button class="nav-pill" data-jump="#collection">All 24 Pieces</button>
+    </nav>
+
+    <div class="nav-actions">
+      <span class="zone-indicator" id="zoneLabel">Zone · Hero</span>
+      <button class="cart-trigger" id="openCartBtn" aria-label="Open shopping cart">
+        <span>3D Cart</span>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Journey Scroll Dots -->
+  <div class="journey-rail" id="journeyRail" aria-label="Journey zone indicators">
+    <button class="rail-dot active" data-zone-idx="0" title="Zone 1: Flagship Tech"></button>
+    <button class="rail-dot" data-zone-idx="1" title="Zone 2: Studio Audio"></button>
+    <button class="rail-dot" data-zone-idx="2" title="Zone 3: Home &amp; Kitchen"></button>
+    <button class="rail-dot" data-zone-idx="3" title="Zone 4: Carry &amp; Fashion"></button>
+  </div>
+
+  <main class="experience">
+    <!-- HERO -->
+    <section class="hero-section" id="hero">
+      <div class="hero-content">
+        <p class="eyebrow">KushalKart Digital Showroom · 2026</p>
+        <h1>Objects sculpted to live with.</h1>
+        <p class="hero-copy">Travel through our dark-lit 3D gallery of flagship tech, studio audio, home objects, and everyday carry—every piece rotatable and ready to inspect.</p>
+        <div class="hero-actions">
+          <button class="btn-primary" id="shopCollectionBtn">Shop the collection</button>
+          <button class="btn-ghost" id="heroInspectBtn">Inspect 360°</button>
+        </div>
+      </div>
+      <div class="scroll-cue" aria-hidden="true">
+        <span class="scroll-line"></span>
+        <span>Scroll to travel</span>
+      </div>
+    </section>
+
+    <!-- SCROLL-DRIVEN 3D JOURNEY -->
+    <section class="journey-wrap" id="journey" aria-label="Curated 3D gallery journey">
+      <article class="journey-zone" data-zone="0">
+        <div class="zone-card">
+          <p class="eyebrow">Zone 01 · Flagship Tech &amp; Mobiles</p>
+          <h2>Apex X15 Pro 5G</h2>
+          <div class="zone-price-row">
+            <span class="zone-price">₹64,999</span>
+            <span class="zone-mrp">₹79,999</span>
+          </div>
+          <p class="zone-desc">Grade-5 Titanium frame, 120Hz LTPO OLED display, and triple periscope optics illuminated under cool sapphire museum light.</p>
+          <div class="zone-actions">
+            <button class="btn-primary" data-inspect="apex-5g">Inspect in 360°</button>
+            <button class="btn-ghost" data-add="apex-5g">Add to cart</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="journey-zone right" data-zone="1">
+        <div class="zone-card">
+          <p class="eyebrow">Zone 02 · Studio Audio &amp; Desk</p>
+          <h2>SonicPulse WH-900 ANC</h2>
+          <div class="zone-price-row">
+            <span class="zone-price">₹8,999</span>
+            <span class="zone-mrp">₹16,999</span>
+          </div>
+          <p class="zone-desc">48dB adaptive noise cancellation, titanium-coated 40mm drivers, and 60-hour endurance tuned in a violet acoustic chamber.</p>
+          <div class="zone-actions">
+            <button class="btn-primary" data-inspect="anc-headphones">Inspect in 360°</button>
+            <button class="btn-ghost" data-add="anc-headphones">Add to cart</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="journey-zone" data-zone="2">
+        <div class="zone-card">
+          <p class="eyebrow">Zone 03 · Home &amp; Kitchen Atelier</p>
+          <h2>BrewMaster 20-Bar Espresso</h2>
+          <div class="zone-price-row">
+            <span class="zone-price">₹12,999</span>
+            <span class="zone-mrp">₹19,999</span>
+          </div>
+          <p class="zone-desc">Brushed 304 stainless steel thermoblock precision with Italian 20-bar extraction and commercial steam wand.</p>
+          <div class="zone-actions">
+            <button class="btn-primary" data-inspect="espresso-maker">Inspect in 360°</button>
+            <button class="btn-ghost" data-add="espresso-maker">Add to cart</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="journey-zone right" data-zone="3">
+        <div class="zone-card">
+          <p class="eyebrow">Zone 04 · Carry, Footwear &amp; Editions</p>
+          <h2>Full-Grain Leather Tote</h2>
+          <div class="zone-price-row">
+            <span class="zone-price">₹6,499</span>
+            <span class="zone-mrp">₹9,999</span>
+          </div>
+          <p class="zone-desc">2.2mm vegetable-tanned saddle leather with solid cast brass hardware alongside AeroRun footwear and archival books.</p>
+          <div class="zone-actions">
+            <button class="btn-primary" data-inspect="day-tote">Inspect in 360°</button>
+            <button class="btn-ghost" data-add="day-tote">Add to cart</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ALL 24 KUSHALKART PRODUCTS ON 3D PEDESTALS -->
+    <section class="collection-section" id="collection">
+      <div class="collection-inner">
+        <div class="collection-head">
+          <div>
+            <p class="eyebrow">Complete KushalKart Catalog · 24 Museum Pieces</p>
+            <h2>The 3D Pedestal Gallery</h2>
+          </div>
+          <label class="search-box" aria-label="Search products">
+            <span style="color:var(--amber)">⌕</span>
+            <input type="search" id="searchInput" placeholder="Search mobiles, laptops, lamps, bags..." />
+          </label>
+        </div>
+
+        <div class="filters-bar">
+          <div class="filter-row">
+            <div class="chip-group" id="categoryFilters"></div>
+          </div>
+          <div class="filter-row">
+            <div class="chip-group" id="materialFilters"></div>
+            <div class="chip-group" id="priceFilters"></div>
+          </div>
+        </div>
+
+        <div class="pedestal-grid" id="pedestalGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Backdrop -->
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- 360° Product Detail Modal -->
+  <section class="pdp-modal" id="pdpModal" role="dialog" aria-modal="true" aria-labelledby="pdpTitle">
+    <div class="pdp-viewer" id="pdpViewer">
+      <video id="arVideo" autoplay muted playsinline></video>
+      <canvas id="pdpCanvas"></canvas>
+      <div class="pdp-2d-fallback" id="pdpFallback"></div>
+      <div class="hotspot-layer" id="hotspotLayer"></div>
+      <div class="hotspot-note" id="hotspotNote">
+        <strong id="hsTitle">Material Note</strong>
+        <span id="hsBody"></span>
+      </div>
+      <div class="pdp-viewer-bar">
+        <span class="viewer-hint">Drag to rotate 360° · Scroll/Pinch to zoom</span>
+        <button class="btn-ghost" style="padding:8px 14px;font-size:12px;" id="arToggleBtn">View in your room</button>
+      </div>
+    </div>
+
+    <div class="pdp-panel">
+      <div class="pdp-close-row">
+        <span class="eyebrow" style="margin:0" id="pdpCategory">Category</span>
+        <button class="icon-close" id="closePdpBtn" aria-label="Close product viewer">✕</button>
+      </div>
+      <h2 id="pdpTitle">Product Title</h2>
+      <div style="font-size:13px;color:var(--stone)" id="pdpBrand">Brand · ★ 4.7</div>
+      <p style="margin:0;font-size:14px;color:rgba(244,237,228,0.82);" id="pdpDesc"></p>
+
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px;">Finish &amp; Material Swatches</div>
+        <div class="swatch-row" id="pdpSwatches"></div>
+      </div>
+
+      <div class="pdp-specs" id="pdpSpecs"></div>
+
+      <div class="pdp-sticky-buy">
+        <div>
+          <div class="zone-price" id="pdpPrice">₹0</div>
+          <div class="zone-mrp" style="margin:0" id="pdpMrp">₹0</div>
+        </div>
+        <button class="btn-primary" id="pdpAddBtn">Add to cart</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3D Cart Drawer -->
+  <aside class="cart-drawer" id="cartDrawer" aria-hidden="true" aria-label="Shopping cart">
+    <div class="drawer-head">
+      <h3>Your 3D Bag</h3>
+      <button class="icon-close" id="closeCartBtn" aria-label="Close cart">✕</button>
+    </div>
+    <div class="drawer-body" id="cartList"></div>
+    <div class="drawer-foot" id="cartFoot"></div>
+  </aside>
+
+  <!-- Checkout & Celebratory 3D Confirmation Modal -->
+  <section class="checkout-modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+    <div class="pdp-close-row" style="margin-bottom:10px;">
+      <h3 id="checkoutTitle" style="font-family:var(--display);font-size:30px;margin:0;font-weight:500;">Checkout</h3>
+      <button class="icon-close" id="closeCheckoutBtn" aria-label="Close checkout">✕</button>
+    </div>
+    <div id="checkoutContent"></div>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    (() => {
+      // ==================== ALL 24 KUSHALKART PRODUCTS ====================
+      const PRODUCTS = [
+        {
+          id: "apex-5g", name: "Apex X15 Pro 5G", brand: "Apex Mobile", category: "Mobiles", material: "Titanium & Glass",
+          price: 64999, mrp: 79999, rating: 4.7, badge: "Best Seller", shape: "phone",
+          desc: "6.7\" 120Hz LTPO AMOLED flagship with triple 50MP OIS periscope optics and Grade-5 Titanium chassis.",
+          img: "images/apex-5g.webp",
+          swatches: [
+            { name: "Titanium Natural", hex: "#9ca3af", metalness: 0.85, roughness: 0.25 },
+            { name: "Obsidian Black", hex: "#22262e", metalness: 0.78, roughness: 0.3 },
+            { name: "Desert Amber", hex: "#d9822b", metalness: 0.88, roughness: 0.22 }
+          ],
+          specs: { Display: "6.7\" 120Hz OLED", Storage: "256GB UFS 4.0", Battery: "5000mAh · 80W" },
+          hotspots: [
+            { pos: [0, 0.2, 0.08], title: "LTPO Super Retina Glass", text: "2,500 nits peak brightness shielded by micro-crystalline glass." },
+            { pos: [0.22, 0.55, -0.09], title: "5x Periscope Array", text: "Sapphire-ringed triple OIS lenses milled into the titanium back." }
+          ]
+        },
+        {
+          id: "nova-5g", name: "Nova Pulse 5G", brand: "NovaTech", category: "Mobiles", material: "Titanium & Glass",
+          price: 21999, mrp: 28999, rating: 4.4, badge: "Deal of the Day", shape: "phone",
+          desc: "6.67\" 120Hz AMOLED, 64MP OIS Night Camera, and 67W TurboCharge in a sculpted teal glass body.",
+          img: "images/nova-5g.webp",
+          swatches: [
+            { name: "Midnight Teal", hex: "#0f766e", metalness: 0.65, roughness: 0.22 },
+            { name: "Frost Silver", hex: "#cbd5e1", metalness: 0.72, roughness: 0.25 }
+          ],
+          specs: { Display: "6.67\" AMOLED", Camera: "64MP OIS", Charging: "67W TurboCharge" },
+          hotspots: [
+            { pos: [0, 0.1, 0.08], title: "120Hz Edge Display", text: "Ultra-thin bezels with optical in-display fingerprint sensor." },
+            { pos: [-0.18, 0.52, -0.09], title: "Dual Night Optics", text: "Large f/1.7 aperture for handheld low-light clarity." }
+          ]
+        },
+        {
+          id: "ultrabook-pro", name: "ZenCore Ultrabook Pro 14", brand: "ZenCore", category: "Electronics", material: "Aluminum",
+          price: 74990, mrp: 98990, rating: 4.8, badge: "Top Rated", shape: "laptop",
+          desc: "CNC-milled 1.24kg aluminum unibody housing a 14\" 2.8K 120Hz Pantone OLED panel and 16-hour battery.",
+          img: "images/ultrabook-pro.webp",
+          swatches: [
+            { name: "Space Silver", hex: "#94a3b8", metalness: 0.88, roughness: 0.22 },
+            { name: "Matte Graphite", hex: "#2d3440", metalness: 0.85, roughness: 0.28 }
+          ],
+          specs: { Screen: "14\" 2.8K OLED", Memory: "16GB / 512GB NVMe", Weight: "1.24 kg" },
+          hotspots: [
+            { pos: [0, 0.45, -0.35], title: "2.8K OLED Panel", text: "100% DCI-P3 factory calibrated display in a 4mm CNC lid." },
+            { pos: [0, -0.18, 0.35], title: "Precision Unibody", text: "Bead-blasted 6000-series aluminum deck with silent scissor keys." }
+          ]
+        },
+        {
+          id: "anc-headphones", name: "SonicPulse WH-900 ANC", brand: "SonicPulse", category: "Audio", material: "Aluminum",
+          price: 8999, mrp: 16999, rating: 4.6, badge: "#1 Best Seller", shape: "headphones",
+          desc: "48dB hybrid adaptive ANC, custom 40mm titanium-coated drivers, and 60-hour wireless playback.",
+          img: "images/anc-headphones.webp",
+          swatches: [
+            { name: "Silver Mist", hex: "#cbd5e1", metalness: 0.85, roughness: 0.24 },
+            { name: "Matte Midnight", hex: "#1e232b", metalness: 0.6, roughness: 0.4 },
+            { name: "Warm Bronze", hex: "#b78355", metalness: 0.82, roughness: 0.26 }
+          ],
+          specs: { ANC: "48dB Hybrid", Battery: "60 Hours USB-C", Codecs: "LDAC / AAC" },
+          hotspots: [
+            { pos: [0, 0.72, 0], title: "Suspended Mesh Headband", text: "Breathable knit canopy distributes clamping pressure evenly." },
+            { pos: [0.68, -0.1, 0], title: "Anodized Earcup Shell", text: "Machined aluminum cups house 40mm titanium-dome drivers." }
+          ]
+        },
+        {
+          id: "smartwatch-pro", name: "Chronos Fit Ultra", brand: "Chronos", category: "Electronics", material: "Titanium & Glass",
+          price: 3999, mrp: 7999, rating: 4.3, badge: "50% Off", shape: "watch",
+          desc: "1.96\" Always-On AMOLED smartwatch with dual-band GPS, Bluetooth calling, and 5ATM swim resistance.",
+          img: "images/smartwatch-pro.jpg",
+          swatches: [
+            { name: "Titanium Orange", hex: "#ea580c", metalness: 0.35, roughness: 0.6 },
+            { name: "Stealth Black", hex: "#1f2937", metalness: 0.5, roughness: 0.45 }
+          ],
+          specs: { Display: "1.96\" AMOLED", Battery: "Up to 10 Days", Rating: "5ATM + IP68" },
+          hotspots: [
+            { pos: [0, 0.05, 0.14], title: "Sapphire AMOLED Glass", text: "1,000-nit crisp telemetry visible in direct afternoon sun." },
+            { pos: [0.34, 0.05, 0], title: "Tactile Crown", text: "Knurled titanium dial for glove-friendly workout control." }
+          ]
+        },
+        {
+          id: "studio-buds", name: "SonicPulse AirBuds Pro 3", brand: "SonicPulse", category: "Audio", material: "Steel & Polymer",
+          price: 2499, mrp: 4999, rating: 4.5, badge: "Best Seller", shape: "earbuds",
+          desc: "Spatial audio wireless earbuds with 45dB ANC, 6-mic AI call clarity, and Qi charging pocket case.",
+          img: "images/studio-buds.webp",
+          swatches: [
+            { name: "Pearl White", hex: "#f4f4f5", metalness: 0.15, roughness: 0.25 },
+            { name: "Carbon Slate", hex: "#27272a", metalness: 0.25, roughness: 0.35 }
+          ],
+          specs: { Drivers: "11mm Bio-Diaphragm", Playback: "38 Hours Total", Rating: "IPX5" },
+          hotspots: [
+            { pos: [-0.24, 0.35, 0.08], title: "Bio-Diaphragm Driver", text: "11mm acoustic chamber tuned for deep sub-bass and crisp vocals." },
+            { pos: [0, -0.3, 0.24], title: "Qi Pocket Case", text: "Precision magnetic snap lid with instant status LED." }
+          ]
+        },
+        {
+          id: "boom-speaker", name: "BassForge Mini 30W", brand: "BassForge", category: "Audio", material: "Steel & Polymer",
+          price: 3299, mrp: 5499, rating: 4.4, badge: "Limited Deal", shape: "speaker",
+          desc: "30W RMS waterproof IP67 cylindrical Bluetooth speaker with dual passive bass radiators.",
+          img: "images/boom-speaker.jpg",
+          swatches: [
+            { name: "Charcoal Mesh", hex: "#27272a", metalness: 0.25, roughness: 0.65 },
+            { name: "Cobalt Blue", hex: "#2563eb", metalness: 0.25, roughness: 0.6 },
+            { name: "Terracotta", hex: "#c2410c", metalness: 0.25, roughness: 0.6 }
+          ],
+          specs: { Output: "30W RMS 360°", Rating: "IP67 Submersible", Playtime: "20 Hours" },
+          hotspots: [
+            { pos: [0, 0.1, 0.35], title: "Acoustic Weave Grille", text: "Hydrophobic ballistic fabric sheds splashes without damping highs." },
+            { pos: [0.62, 0, 0], title: "Passive Bass Radiator", text: "Dual weighted end caps visibly pulse with 45Hz low end." }
+          ]
+        },
+        {
+          id: "mech-keyboard", name: "KeyCraft K75 Mechanical", brand: "KeyCraft", category: "Electronics", material: "Aluminum",
+          price: 5499, mrp: 7999, rating: 4.7, badge: "Top Rated", shape: "keyboard",
+          desc: "75% gasket-mounted wireless hot-swappable mechanical keyboard with dye-sub PBT keycaps and rotary knob.",
+          img: "images/mech-keyboard.jpg",
+          swatches: [
+            { name: "Cyber Charcoal", hex: "#27272a", metalness: 0.75, roughness: 0.32 },
+            { name: "Retro Ivory", hex: "#d6cfc4", metalness: 0.55, roughness: 0.4 }
+          ],
+          specs: { Layout: "75% + Brass Knob", Mount: "Gasket 5-Layer Foam", Battery: "4000mAh (180H)" },
+          hotspots: [
+            { pos: [0.68, 0.14, -0.24], title: "CNC Rotary Encoder", text: "Stepped aluminum knob for instant volume and timeline scrubbing." },
+            { pos: [-0.2, 0.08, 0.1], title: "Gasket PBT Caps", text: "Oil-resistant double-shot PBT over pre-lubed linear switches." }
+          ]
+        },
+        {
+          id: "monitor-4k", name: "ViewSharp 27\" 4K Monitor", brand: "ViewSharp", category: "Electronics", material: "Aluminum",
+          price: 26999, mrp: 38999, rating: 4.6, badge: "31% Off", shape: "monitor",
+          desc: "3840×2160 4K UHD IPS display with 99% sRGB accuracy, single-cable USB-C 65W PD, and pivot stand.",
+          img: "images/monitor-4k.png",
+          swatches: [
+            { name: "Anodized Slate", hex: "#334155", metalness: 0.78, roughness: 0.28 },
+            { name: "Brushed Silver", hex: "#94a3b8", metalness: 0.85, roughness: 0.24 }
+          ],
+          specs: { Resolution: "3840 × 2160 4K", Gamut: "99% sRGB HDR10", Ports: "USB-C 65W + HDMI" },
+          hotspots: [
+            { pos: [0, 0.25, 0.05], title: "Zero-Frame IPS Panel", text: "Factory calibrated ΔE < 2 color precision across wide 178° angles." },
+            { pos: [0, -0.5, -0.15], title: "Counterbalanced Column", text: "Effortless height, tilt, swivel, and 90° vertical pivot." }
+          ]
+        },
+        {
+          id: "mirrorless-cam", name: "Lumina Z30 Camera Kit", brand: "Lumina", category: "Electronics", material: "Steel & Polymer",
+          price: 58990, mrp: 72990, rating: 4.8, badge: "Creator Pick", shape: "camera",
+          desc: "24.2MP APS-C mirrorless camera with 4K 60fps 10-bit video, real-time Eye-AF, and 16-50mm kit lens.",
+          img: "images/mirrorless-cam.jpg",
+          swatches: [
+            { name: "Classic Black", hex: "#18181b", metalness: 0.45, roughness: 0.48 },
+            { name: "Silver Heritage", hex: "#a1a1aa", metalness: 0.82, roughness: 0.25 }
+          ],
+          specs: { Sensor: "24.2MP APS-C", Video: "4K 60fps 10-bit", Weight: "405g Body" },
+          hotspots: [
+            { pos: [0, 0, 0.56], title: "Multi-Coated Glass Element", text: "ED optical elements suppress flare under harsh studio lights." },
+            { pos: [0.38, 0.4, 0], title: "Machined Mode Dials", text: "Tactile magnesium top-plate controls for ISO and shutter." }
+          ]
+        },
+        {
+          id: "arc-lamp", name: "Sable Arc Paper Lamp", brand: "Sable Studio", category: "Home & Kitchen", material: "Ceramic & Wood",
+          price: 4499, mrp: 6999, rating: 4.8, badge: "Artisan Pick", shape: "lamp",
+          desc: "Hand-pleated mulberry rice-paper shade over a turned solid white oak neck with warm 2700K dimmable glow.",
+          img: "images/arc-lamp.webp",
+          swatches: [
+            { name: "Warm Rice Cream", hex: "#f5ebd6", metalness: 0.05, roughness: 0.85 },
+            { name: "Terracotta Rim", hex: "#c4532a", metalness: 0.08, roughness: 0.78 }
+          ],
+          specs: { Material: "Mulberry Paper & Oak", Height: "38 cm", Bulb: "2700K Warm LED" },
+          hotspots: [
+            { pos: [0, 0.28, 0.35], title: "Pleated Mulberry Shade", text: "Hand-tensioned bamboo ribs diffuse glare-free 2700K amber warmth." },
+            { pos: [0, -0.58, 0.15], title: "Turned White Oak Base", text: "FSC-certified kiln-dried timber weighted with brushed brass." }
+          ]
+        },
+        {
+          id: "espresso-maker", name: "BrewMaster 20-Bar Espresso", brand: "BrewMaster", category: "Appliances", material: "Steel & Polymer",
+          price: 12999, mrp: 19999, rating: 4.5, badge: "Deal of the Day", shape: "coffee",
+          desc: "20-Bar Italian ULKA pump with PID thermal stability, 360° steam wand, and 58mm commercial portafilter.",
+          img: "images/espresso-maker.jpg",
+          swatches: [
+            { name: "Brushed 304 Steel", hex: "#a1a1aa", metalness: 0.9, roughness: 0.22 },
+            { name: "Matte Espresso", hex: "#292524", metalness: 0.5, roughness: 0.45 }
+          ],
+          specs: { Pressure: "20-Bar Italian ULKA", Power: "1350W PID", Tank: "1.5 Liters" },
+          hotspots: [
+            { pos: [0, 0.15, 0.48], title: "58mm Brass Portafilter", text: "Retains extraction heat at 93°C for velvety hazelnut crema." },
+            { pos: [0.46, 0.15, 0.2], title: "360° Microfoam Wand", text: "Dry steam pressure textures milk cleanly in under 25 seconds." }
+          ]
+        },
+        {
+          id: "air-fryer", name: "CrispPro 5.5L Air Fryer", brand: "CrispPro", category: "Appliances", material: "Steel & Polymer",
+          price: 4999, mrp: 8999, rating: 4.6, badge: "Best Seller", shape: "airfryer",
+          desc: "1700W 360° rapid air fryer with illuminated see-through viewing window and PFOA-free ceramic basket.",
+          img: "images/air-fryer.jpg",
+          swatches: [
+            { name: "Obsidian Matte", hex: "#1c1917", metalness: 0.3, roughness: 0.45 },
+            { name: "Sage Matte", hex: "#4d7c0f", metalness: 0.25, roughness: 0.5 }
+          ],
+          specs: { Capacity: "5.5 Liters", Power: "1700 Watts", Temp: "60°C – 200°C" },
+          hotspots: [
+            { pos: [0, 0.5, 0.42], title: "Digital Touch Panel", text: "8 precision presets with auto shake reminders." },
+            { pos: [0, -0.25, 0.46], title: "Illuminated Basket Window", text: "Check golden crispiness without losing chamber heat." }
+          ]
+        },
+        {
+          id: "pour-bowl", name: "Speckled Pour Bowl Set", brand: "Sable Studio", category: "Home & Kitchen", material: "Ceramic & Wood",
+          price: 1699, mrp: 2499, rating: 4.7, badge: "Handmade", shape: "bowl",
+          desc: "High-fired 1.2L stoneware bowls with reactive glaze that pools softly at the unglazed foot ring.",
+          img: "images/pour-bowl.jpg",
+          swatches: [
+            { name: "Oat Speckle", hex: "#dfd5c3", metalness: 0.05, roughness: 0.35 },
+            { name: "Plum Ash", hex: "#5b4452", metalness: 0.08, roughness: 0.32 }
+          ],
+          specs: { Capacity: "1.2L (Set of 2)", Material: "High-Fired Stoneware", Care: "Dishwasher Safe" },
+          hotspots: [
+            { pos: [0.35, 0.15, 0], title: "Reactive Kiln Glaze", text: "Fired at 1260°C for a silky satin finish that resists cutlery marks." },
+            { pos: [0, -0.35, 0.2], title: "Raw Clay Foot", text: "Exposed toasted stoneware base grounds the bowl thermally." }
+          ]
+        },
+        {
+          id: "two-tone-mug", name: "Two-Tone Ceramic Mug Set", brand: "Sable Studio", category: "Home & Kitchen", material: "Ceramic & Wood",
+          price: 1199, mrp: 1799, rating: 4.8, badge: "Top Rated", shape: "mug",
+          desc: "320ml thick-walled ceramic mugs featuring a tactile raw clay base and food-safe glossy interior.",
+          img: "images/two-tone-mug.jpg",
+          swatches: [
+            { name: "Clay & Cream", hex: "#c4532a", metalness: 0.04, roughness: 0.55 },
+            { name: "Slate & Sand", hex: "#475569", metalness: 0.06, roughness: 0.5 }
+          ],
+          specs: { Volume: "320 ml × 2", Finish: "Satin / Gloss Glaze", Weight: "310g each" },
+          hotspots: [
+            { pos: [0.48, 0, 0], title: "Ergonomic 3-Finger Handle", text: "Stays cool out of the microwave with balanced pour weight." },
+            { pos: [0, 0.35, 0], title: "Heat-Retaining Rim", text: "6mm stoneware wall keeps espresso crema warm longer." }
+          ]
+        },
+        {
+          id: "cedar-candle", name: "Cedar Wick Soy Candle", brand: "Sable Studio", category: "Home & Kitchen", material: "Ceramic & Wood",
+          price: 999, mrp: 1499, rating: 4.6, badge: "Gift Pick", shape: "candle",
+          desc: "100% soy & beeswax blend scented with Atlas cedar, birch smoke, and sweet orange peel in amber glass.",
+          img: "images/cedar-candle.jpg",
+          swatches: [
+            { name: "Amber Glass", hex: "#b45309", metalness: 0.1, roughness: 0.12 },
+            { name: "Smoked Vetiver", hex: "#57534e", metalness: 0.1, roughness: 0.14 }
+          ],
+          specs: { Burn: "Approx. 45 Hours", Wax: "100% Soy & Beeswax", Weight: "220g" },
+          hotspots: [
+            { pos: [0, 0.55, 0], title: "Crackling Cedar Wick", text: "Sustainably harvested wood wick creates soft hearth ambiance." },
+            { pos: [0, -0.1, 0.34], title: "Apothecary Amber Vessel", text: "UV-filtering thick glass protects cold-pressed essential oils." }
+          ]
+        },
+        {
+          id: "day-tote", name: "Full-Grain Leather Tote", brand: "Sable Carry", category: "Fashion", material: "Leather & Wool",
+          price: 6499, mrp: 9999, rating: 4.7, badge: "35% Off", shape: "tote",
+          desc: "2.2mm vegetable-tanned saddle leather structured tote with solid cast brass rivets; fits 15\" laptops.",
+          img: "images/day-tote.webp",
+          swatches: [
+            { name: "Cognac Tan", hex: "#9a4b22", metalness: 0.08, roughness: 0.58 },
+            { name: "Espresso", hex: "#3e2723", metalness: 0.08, roughness: 0.6 },
+            { name: "Jet Black", hex: "#1c1917", metalness: 0.1, roughness: 0.55 }
+          ],
+          specs: { Dimensions: "39 × 31 × 13 cm", Hardware: "Solid Cast Brass", Leather: "2.2mm Full-Grain" },
+          hotspots: [
+            { pos: [0, 0.55, 0.12], title: "Rolled Bridle Straps", text: "Tested to 12 kg daily load with hand-waxed burnished edges." },
+            { pos: [-0.36, 0.18, 0.2], title: "Cast Brass Rivets", text: "Unplated solid brass hardware develops a rich matching patina." }
+          ]
+        },
+        {
+          id: "wool-knit", name: "Merino Crewneck Sweater", brand: "NordicLoom", category: "Fashion", material: "Leather & Wool",
+          price: 3499, mrp: 5499, rating: 4.5, badge: "Winter Edit", shape: "knit",
+          desc: "19.5-micron extra-fine Australian Merino wool in a 12-gauge midweight breathable ribbed knit.",
+          img: "images/wool-knit.png",
+          swatches: [
+            { name: "Charcoal Navy", hex: "#28364a", metalness: 0.02, roughness: 0.9 },
+            { name: "Forest Moss", hex: "#3d5344", metalness: 0.02, roughness: 0.9 },
+            { name: "Oatmeal", hex: "#d6cfc4", metalness: 0.02, roughness: 0.9 }
+          ],
+          specs: { Fabric: "100% Extra-Fine Merino", Gauge: "12-Gauge Jersey", Fit: "Regular Tailored" },
+          hotspots: [
+            { pos: [0, 0.45, 0.22], title: "19.5-Micron Merino", text: "Naturally thermoregulating fibers stay soft and odor-free." },
+            { pos: [0, -0.45, 0.22], title: "2×2 Ribbed Hem", text: "High-recovery ribbing holds clean drape season after season." }
+          ]
+        },
+        {
+          id: "field-coat", name: "Melton Wool Overcoat", brand: "NordicLoom", category: "Fashion", material: "Leather & Wool",
+          price: 8999, mrp: 14999, rating: 4.7, badge: "40% Off", shape: "coat",
+          desc: "520 GSM wind-resistant double-faced Melton wool overcoat with raglan shoulders and genuine horn buttons.",
+          img: "images/field-coat.png",
+          swatches: [
+            { name: "Warm Camel", hex: "#b08456", metalness: 0.02, roughness: 0.88 },
+            { name: "Slate Charcoal", hex: "#334155", metalness: 0.02, roughness: 0.88 }
+          ],
+          specs: { Weight: "520 GSM Melton", Composition: "80% Virgin Wool", Buttons: "Genuine Horn" },
+          hotspots: [
+            { pos: [0.16, 0.32, 0.24], title: "Storm Notch Lapel", text: "Double-faced 520 GSM wool blocks sharp winter crosswinds." },
+            { pos: [0, -0.05, 0.26], title: "Genuine Horn Closure", text: "Carved matte horn buttons lock securely with reinforced shank." }
+          ]
+        },
+        {
+          id: "card-sleeve", name: "RFID Leather Card Wallet", brand: "Sable Carry", category: "Fashion", material: "Leather & Wool",
+          price: 1299, mrp: 1999, rating: 4.6, badge: "Best Seller", shape: "wallet",
+          desc: "7mm slim saddle-stitched full-grain card wallet with integrated RFID copper-nickel shielding.",
+          img: "images/card-sleeve.jpg",
+          swatches: [
+            { name: "Saddle Brown", hex: "#7c3f1d", metalness: 0.08, roughness: 0.55 },
+            { name: "Midnight Black", hex: "#1c1917", metalness: 0.08, roughness: 0.5 }
+          ],
+          specs: { Capacity: "6 Cards + Notes", Thickness: "7 mm Slim", Shield: "RFID Blocked" },
+          hotspots: [
+            { pos: [0, 0.22, 0.08], title: "Quick-Thumb Slot", text: "Precision skived curve lets your primary card glide out instantly." },
+            { pos: [0.25, -0.2, 0.06], title: "Waxed Linen Stitch", text: "Lock-stitched seams with hand-burnished beeswax edges." }
+          ]
+        },
+        {
+          id: "camera-strap", name: "Leather Camera Strap", brand: "Sable Carry", category: "Fashion", material: "Leather & Wool",
+          price: 1899, mrp: 2799, rating: 4.7, badge: "32% Off", shape: "strap",
+          desc: "Quick-release vegetable-tanned leather camera strap with breathable woven cotton neck pad.",
+          img: "images/camera-strap.jpg",
+          swatches: [
+            { name: "Rust Tan", hex: "#9a4b22", metalness: 0.1, roughness: 0.6 },
+            { name: "Graphite", hex: "#27272a", metalness: 0.1, roughness: 0.55 }
+          ],
+          specs: { Length: "95 – 130 cm", Rating: "25 kg Load Tested", Mount: "Quick-Release" },
+          hotspots: [
+            { pos: [0, 0.4, 0], title: "Woven Cotton Pad", text: "Distributes heavy DSLR & telephoto weight evenly on long shoots." },
+            { pos: [-0.55, -0.25, 0], title: "Steel Quick-Anchors", text: "Rated to 25 kg with leather bumper guards against body scratches." }
+          ]
+        },
+        {
+          id: "aerorun-shoes", name: "StrideX AeroRun Shoes", brand: "StrideX", category: "Footwear", material: "Steel & Polymer",
+          price: 4299, mrp: 7999, rating: 4.5, badge: "46% Off", shape: "shoe",
+          desc: "215g nitrogen-infused supercritical EVA running shoes with carbon propulsion shank and mono-mesh upper.",
+          img: "images/aerorun-shoes.webp",
+          swatches: [
+            { name: "Volt Lime / Slate", hex: "#84cc16", metalness: 0.12, roughness: 0.55 },
+            { name: "Amber Blaze", hex: "#f59e0b", metalness: 0.12, roughness: 0.55 },
+            { name: "Glacier Mist", hex: "#cbd5e1", metalness: 0.12, roughness: 0.5 }
+          ],
+          specs: { Weight: "215g (UK 8)", Drop: "8 mm Heel Drop", Midsole: "Nitro Foam + Carbon" },
+          hotspots: [
+            { pos: [0, -0.22, 0.12], title: "Nitro-Infused Sole", text: "Returns 82% impact energy through an embedded carbon torsion plate." },
+            { pos: [0.15, 0.18, 0], title: "Engineered Mono-Mesh", text: "Zero-stretch breathable weave locks midfoot securely at pace." }
+          ]
+        },
+        {
+          id: "book-design", name: "Architecture of Everyday Systems", brand: "Atelier Press", category: "Books", material: "Ceramic & Wood",
+          price: 699, mrp: 1199, rating: 4.9, badge: "#1 Best Seller", shape: "book",
+          desc: "340-page clothbound hardcover edition exploring industrial craft, tactile design, and calm interfaces.",
+          img: "images/book-design.jpg",
+          swatches: [
+            { name: "Amber Cloth", hex: "#eab308", metalness: 0.05, roughness: 0.78 },
+            { name: "Cobalt Cloth", hex: "#1e3a8a", metalness: 0.05, roughness: 0.78 }
+          ],
+          specs: { Pages: "340 Archival Pages", Binding: "Smyth-Sewn Cloth", Language: "English" },
+          hotspots: [
+            { pos: [0, 0.1, 0.14], title: "Linen Cloth Cover", text: "Debossed foil typography on heavyweight woven bookcloth." },
+            { pos: [0.36, 0, 0], title: "120gsm Munken Paper", text: "Lays flat on any desk with crisp color diagram reproduction." }
+          ]
+        },
+        {
+          id: "book-systems", name: "Deep Engineering (2026 Ed.)", brand: "TechPress", category: "Books", material: "Ceramic & Wood",
+          price: 899, mrp: 1499, rating: 4.8, badge: "40% Off", shape: "book",
+          desc: "512-page revised edition on resilient distributed architectures, edge caching, and AI-native pipelines.",
+          img: "images/book-systems.jpg",
+          swatches: [
+            { name: "Crimson Edition", hex: "#b91c1c", metalness: 0.05, roughness: 0.75 },
+            { name: "Obsidian Hardcover", hex: "#18181b", metalness: 0.08, roughness: 0.72 }
+          ],
+          specs: { Pages: "512 Pages", Edition: "2026 Revised 3rd", Publisher: "TechPress Global" },
+          hotspots: [
+            { pos: [0, 0.1, 0.14], title: "2026 Revised Blueprints", text: "Updated production postmortems and capacity math." },
+            { pos: [-0.36, 0, 0], title: "Reinforced Spine", text: "Built for years of daily desk reference." }
+          ]
+        }
+      ];
+
+      const ZONES = [
+        { name: "Hero", bg: 0x14110f, light: 0xF2A65A, cam: [0, 1.35, 5.1], target: [0, 0.85, 0] },
+        { name: "Zone 01 · Tech", bg: 0x101620, light: 0x6BB6FF, cam: [-1.4, 1.5, -5.8], target: [1.3, 1.0, -8.5] },
+        { name: "Zone 02 · Audio", bg: 0x18121E, light: 0xC69CFF, cam: [1.5, 1.5, -13.8], target: [-1.3, 1.0, -16.5] },
+        { name: "Zone 03 · Atelier", bg: 0x1C1410, light: 0xF2A65A, cam: [-1.5, 1.55, -21.8], target: [1.3, 1.0, -24.5] },
+        { name: "Zone 04 · Carry", bg: 0x161411, light: 0xE6C27A, cam: [1.4, 1.5, -29.8], target: [-1.3, 1.0, -32.5] }
+      ];
+
+      // ==================== PERSISTENT CART STATE ====================
+      const CART_KEY = "kushalkart_3d_cart_v1";
+      let cart = [];
+      try {
+        const saved = localStorage.getItem(CART_KEY);
+        if (saved) cart = JSON.parse(saved);
+      } catch {}
+      function saveCart() {
+        try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
+      }
+
+      const state = {
+        category: "All",
+        material: "All",
+        priceRange: "All",
+        query: "",
+        cardSwatches: {},
+        scrollProgress: 0, // 0..1 across hero + 4 zones
+        activeZoneIdx: 0,
+        webglOk: false
+      };
+
+      const $ = (s) => document.querySelector(s);
+      const $$ = (s) => Array.from(document.querySelectorAll(s));
+      const money = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      function toast(msg) {
+        const el = $("#toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove("show"), 2000);
+      }
+
+      // ==================== THREE.JS PROCEDURAL GEOMETRY BUILDER ====================
+      function makeScreenTex(title, c1, c2, badgeText = "") {
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext("2d");
+        const g = ctx.createLinearGradient(0, 0, 256, 256);
+        g.addColorStop(0, c1);
+        g.addColorStop(1, c2);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        ctx.beginPath(); ctx.arc(170, 90, 70, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.font = "bold 24px Inter, sans-serif";
+        ctx.fillText(title, 22, 128);
+        if (badgeText) {
+          ctx.fillStyle = "#F2A65A";
+          ctx.font = "bold 16px Inter, sans-serif";
+          ctx.fillText(badgeText, 22, 160);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function buildProductMesh(product, swatchObj) {
+        const sw = swatchObj || product.swatches[0];
+        const primaryMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(sw.hex),
+          metalness: sw.metalness ?? 0.35,
+          roughness: sw.roughness ?? 0.4
+        });
+        const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1f1d1b, metalness: 0.85, roughness: 0.28 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd99b52, metalness: 0.9, roughness: 0.2 });
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x99b8cc, metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.72 });
+        const creamMat = new THREE.MeshStandardMaterial({ color: 0xf4ede4, metalness: 0.05, roughness: 0.55 });
+
+        const group = new THREE.Group();
+        group.userData.primaryMat = primaryMat;
+
+        const s = product.shape;
+        if (s === "phone") {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.48, 0.09), primaryMat);
+          const screen = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.68, 1.38),
+            new THREE.MeshStandardMaterial({
+              map: makeScreenTex(product.brand, "#1d3557", "#f2a65a", "5G PRO"),
+              roughness: 0.15, metalness: 0.1, emissive: 0x162238, emissiveIntensity: 0.45
+            })
+          );
+          screen.position.z = 0.047;
+          const bump = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.3, 0.03), primaryMat);
+          bump.position.set(0.18, 0.52, -0.05);
+          group.add(body, screen, bump);
+          [[-0.06, 0.07], [0.06, 0.07], [0, -0.06]].forEach(([lx, ly]) => {
+            const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 20), darkMetal);
+            lens.rotation.x = Math.PI / 2;
+            lens.position.set(0.18 + lx, 0.52 + ly, -0.065);
+            group.add(lens);
+          });
+        } else if (s === "laptop") {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.06, 1.04), primaryMat);
+          base.position.y = -0.34;
+          const kb = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.015, 0.52), darkMetal);
+          kb.position.set(0, -0.305, -0.14);
+          const pad = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.012, 0.34), darkMetal);
+          pad.position.set(0, -0.305, 0.28);
+
+          const lidPivot = new THREE.Group();
+          lidPivot.position.set(0, -0.31, -0.51);
+          lidPivot.rotation.x = -0.34;
+          const lid = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.98, 0.045), primaryMat);
+          lid.position.set(0, 0.49, 0);
+          const oled = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.46, 0.88),
+            new THREE.MeshStandardMaterial({
+              map: makeScreenTex("ZenCore", "#1e1b4b", "#f2a65a", "2.8K OLED"),
+              emissive: 0x221b44, emissiveIntensity: 0.5, roughness: 0.14
+            })
+          );
+          oled.position.set(0, 0.49, 0.025);
+          lidPivot.add(lid, oled);
+          group.add(base, kb, pad, lidPivot);
+        } else if (s === "headphones") {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 18, 48, Math.PI), primaryMat);
+          band.position.y = 0.16;
+          group.add(band);
+          [-1, 1].forEach((side) => {
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 12), darkMetal);
+            stem.position.set(side * 0.62, 0.02, 0);
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.26, 0.16, 28), primaryMat);
+            cup.rotation.z = Math.PI / 2;
+            cup.position.set(side * 0.64, -0.18, 0);
+            const pad = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.075, 16, 28), darkMetal);
+            pad.rotation.y = Math.PI / 2;
+            pad.position.set(side * 0.55, -0.18, 0);
+            group.add(stem, cup, pad);
+          });
+        } else if (s === "watch") {
+          const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.38, 28, 1, true), primaryMat);
+          strap.rotation.z = Math.PI / 2;
+          strap.material = primaryMat.clone();
+          strap.material.side = THREE.DoubleSide;
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.18), darkMetal);
+          body.position.z = 0.44;
+          const dial = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.46, 0.56),
+            new THREE.MeshStandardMaterial({
+              map: makeScreenTex("10:09", "#090d16", "#22c55e", "110 BPM"),
+              emissive: 0x112218, emissiveIntensity: 0.6
+            })
+          );
+          dial.position.z = 0.535;
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 16), brassMat);
+          crown.rotation.z = Math.PI / 2;
+          crown.position.set(0.31, 0.08, 0.44);
+          group.add(strap, body, dial, crown);
+        } else if (s === "earbuds") {
+          const caseBot = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 18, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52), primaryMat);
+          caseBot.scale.set(1.22, 0.95, 0.72);
+          caseBot.position.y = -0.16;
+          const caseLid = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.48), primaryMat);
+          caseLid.scale.set(1.22, 0.9, 0.72);
+          caseLid.position.set(0, 0.02, -0.34);
+          caseLid.rotation.x = -1.1;
+          const led = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+          led.position.set(0, -0.22, 0.34);
+          group.add(caseBot, caseLid, led);
+          [-1, 1].forEach((side) => {
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 18), creamMat);
+            head.position.set(side * 0.22, 0.24, 0.05);
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.032, 0.28, 12), creamMat);
+            stem.position.set(side * 0.22, 0.08, 0.05);
+            group.add(head, stem);
+          });
+        } else if (s === "speaker") {
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.32, 28), primaryMat);
+          cyl.rotation.z = Math.PI / 2;
+          const capL = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 28), darkMetal);
+          capL.rotation.z = Math.PI / 2; capL.position.x = -0.67;
+          const capR = capL.clone(); capR.position.x = 0.67;
+          const ringL = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 12, 28), brassMat);
+          ringL.rotation.y = Math.PI / 2; ringL.position.x = -0.7;
+          const ringR = ringL.clone(); ringR.position.x = 0.7;
+          group.add(cyl, capL, capR, ringL, ringR);
+        } else if (s === "keyboard") {
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.14, 0.72), primaryMat);
+          deck.rotation.x = 0.22;
+          group.add(deck);
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 11; c++) {
+              const isEsc = r === 0 && c === 0;
+              const key = new THREE.Mesh(
+                new THREE.BoxGeometry(0.11, 0.06, 0.11),
+                isEsc ? brassMat : (r === 3 && c === 5 ? darkMetal : creamMat)
+              );
+              key.position.set(-0.68 + c * 0.132, 0.11 + (1.5 - r) * 0.025, -0.22 + r * 0.145);
+              key.rotation.x = 0.22;
+              group.add(key);
+            }
+          }
+          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.08, 20), brassMat);
+          knob.position.set(0.66, 0.15, -0.23);
+          knob.rotation.x = 0.22;
+          group.add(knob);
+        } else if (s === "monitor") {
+          const screenBox = new THREE.Mesh(new THREE.BoxGeometry(1.76, 1.02, 0.06), primaryMat);
+          screenBox.position.y = 0.22;
+          const disp = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.68, 0.94),
+            new THREE.MeshStandardMaterial({
+              map: makeScreenTex("4K UHD IPS", "#0c2442", "#f2a65a", "99% sRGB"),
+              emissive: 0x162235, emissiveIntensity: 0.45, roughness: 0.15
+            })
+          );
+          disp.position.set(0, 0.22, 0.032);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.75, 16), darkMetal);
+          neck.position.set(0, -0.35, -0.1);
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.48), primaryMat);
+          foot.position.set(0, -0.72, -0.02);
+          group.add(screenBox, disp, neck, foot);
+        } else if (s === "camera") {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.68, 0.44), primaryMat);
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.66, 18), darkMetal);
+          grip.position.set(-0.4, -0.01, 0.1);
+          const prism = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.34), primaryMat);
+          prism.position.set(0, 0.42, -0.02);
+          const lens1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.42, 28), darkMetal);
+          lens1.rotation.x = Math.PI / 2; lens1.position.set(0.06, -0.02, 0.38);
+          const lensGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 24), glassMat);
+          lensGlass.rotation.x = Math.PI / 2; lensGlass.position.set(0.06, -0.02, 0.59);
+          const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 18), brassMat);
+          dial.position.set(0.36, 0.38, 0);
+          group.add(body, grip, prism, lens1, lensGlass, dial);
+        } else if (s === "lamp") {
+          const pts = [
+            new THREE.Vector2(0.0, 0.62),
+            new THREE.Vector2(0.24, 0.6),
+            new THREE.Vector2(0.52, 0.35),
+            new THREE.Vector2(0.62, 0.0),
+            new THREE.Vector2(0.56, -0.22),
+            new THREE.Vector2(0.18, -0.24)
+          ];
+          const shadeMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(sw.hex),
+            roughness: 0.78,
+            emissive: 0xf2a65a,
+            emissiveIntensity: 0.42,
+            side: THREE.DoubleSide
+          });
+          group.userData.primaryMat = shadeMat;
+          const shade = new THREE.Mesh(new THREE.LatheGeometry(pts, 36), shadeMat);
+          shade.position.y = 0.2;
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.72, 20), new THREE.MeshStandardMaterial({ color: 0xa47148, roughness: 0.62 }));
+          neck.position.y = -0.35;
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.09, 28), brassMat);
+          base.position.y = -0.7;
+          const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), brassMat);
+          finial.position.y = 0.84;
+          group.add(shade, neck, base, finial);
+        } else if (s === "coffee") {
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.18, 0.88), primaryMat);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.24, 0.36), primaryMat);
+          head.position.set(0, 0.42, 0.48);
+          const portafilter = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 20), darkMetal);
+          portafilter.position.set(0, 0.24, 0.52);
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.42, 12), darkMetal);
+          handle.rotation.x = Math.PI / 2; handle.position.set(0, 0.24, 0.78);
+          const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.45, 10), brassMat);
+          wand.position.set(0.32, 0.12, 0.5); wand.rotation.z = -0.25;
+          const tray = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.38), darkMetal);
+          tray.position.set(0, -0.52, 0.48);
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.22, 20), creamMat);
+          cup.position.set(0, -0.34, 0.5);
+          group.add(tower, head, portafilter, handle, wand, tray, cup);
+        } else if (s === "airfryer") {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.52, 1.18, 32), primaryMat);
+          const topBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.56, 0.12, 32), darkMetal);
+          topBezel.position.y = 0.6;
+          const display = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.46, 0.24),
+            new THREE.MeshStandardMaterial({ map: makeScreenTex("200°C", "#090d16", "#38bdf8", "18 MIN"), emissive: 0x0c2438, emissiveIntensity: 0.7 })
+          );
+          display.position.set(0, 0.28, 0.55);
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.36, 0.08), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.55, roughness: 0.2 }));
+          win.position.set(0, -0.24, 0.51);
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.38, 0.12), brassMat);
+          handle.position.set(0, -0.22, 0.62);
+          group.add(body, topBezel, display, win, handle);
+        } else if (s === "bowl") {
+          const pts = [
+            new THREE.Vector2(0.0, -0.38),
+            new THREE.Vector2(0.32, -0.38),
+            new THREE.Vector2(0.34, -0.3),
+            new THREE.Vector2(0.68, 0.02),
+            new THREE.Vector2(0.76, 0.38),
+            new THREE.Vector2(0.71, 0.38),
+            new THREE.Vector2(0.6, 0.02),
+            new THREE.Vector2(0.25, -0.28),
+            new THREE.Vector2(0.0, -0.3)
+          ];
+          const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), primaryMat);
+          bowl.material.side = THREE.DoubleSide;
+          group.add(bowl);
+        } else if (s === "mug") {
+          const pts = [
+            new THREE.Vector2(0.0, -0.48),
+            new THREE.Vector2(0.38, -0.48),
+            new THREE.Vector2(0.42, 0.48),
+            new THREE.Vector2(0.37, 0.48),
+            new THREE.Vector2(0.34, -0.4),
+            new THREE.Vector2(0.0, -0.4)
+          ];
+          const mug = new THREE.Mesh(new THREE.LatheGeometry(pts, 36), primaryMat);
+          mug.material.side = THREE.DoubleSide;
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 14, 28, Math.PI), primaryMat);
+          handle.rotation.z = -Math.PI / 2;
+          handle.position.set(0.39, 0.0, 0);
+          const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.36, 28), new THREE.MeshStandardMaterial({ color: 0x2c1608, roughness: 0.12 }));
+          coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.38;
+          group.add(mug, handle, coffee);
+        } else if (s === "candle") {
+          const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.4, 0.86, 32), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(sw.hex), roughness: 0.14, transparent: true, opacity: 0.78 }));
+          group.userData.primaryMat = jar.material;
+          const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.35, 0.68, 28), creamMat);
+          wax.position.y = -0.05;
+          const wick = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.025), darkMetal);
+          wick.position.y = 0.34;
+          const flame = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 14), new THREE.MeshBasicMaterial({ color: 0xffb74d }));
+          flame.scale.set(0.7, 1.5, 0.7);
+          flame.position.y = 0.46;
+          group.add(jar, wax, wick, flame);
+        } else if (s === "tote") {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.96, 0.42), primaryMat);
+          body.position.y = -0.18;
+          const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.48, 0.06), primaryMat);
+          pocket.position.set(0, -0.22, 0.22);
+          [-1, 1].forEach((zSide) => {
+            const handle = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.036, 12, 28, Math.PI), primaryMat);
+            handle.position.set(0, 0.3, zSide * 0.14);
+            group.add(handle);
+          });
+          [[-0.36, 0.22], [0.36, 0.22]].forEach(([rx, ry]) => {
+            const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 12), brassMat);
+            stud.rotation.x = Math.PI / 2; stud.position.set(rx, ry, 0.22);
+            group.add(stud);
+          });
+          group.add(body, pocket);
+        } else if (s === "knit" || s === "coat") {
+          const h = s === "coat" ? 1.35 : 0.95;
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, s === "coat" ? 0.56 : 0.38, h, 24), primaryMat);
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 12, 24), primaryMat);
+          collar.rotation.x = Math.PI / 2; collar.position.y = h / 2;
+          [-1, 1].forEach((side) => {
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, h * 0.82, 16), primaryMat);
+            arm.position.set(side * 0.52, 0.02, 0);
+            arm.rotation.z = side * 0.24;
+            group.add(arm);
+          });
+          if (s === "coat") {
+            [0.25, 0.0, -0.25].forEach((by) => {
+              const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 12), brassMat);
+              btn.rotation.x = Math.PI / 2; btn.position.set(0, by, 0.46);
+              group.add(btn);
+            });
+          }
+          group.add(torso, collar);
+        } else if (s === "wallet") {
+          const wBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.66, 0.11), primaryMat);
+          const card1 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.44, 0.02), brassMat);
+          card1.position.set(0, 0.22, 0);
+          const card2 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.02), creamMat);
+          card2.position.set(0.04, 0.3, -0.02);
+          group.add(wBody, card1, card2);
+        } else if (s === "strap") {
+          const loop = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.055, 14, 42), primaryMat);
+          loop.scale.set(1.15, 0.85, 1);
+          const pad = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.085, 14, 24, Math.PI * 0.6), darkMetal);
+          pad.scale.set(1.15, 0.85, 1); pad.rotation.z = Math.PI * 0.2;
+          const ringL = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 10, 20), brassMat);
+          ringL.position.set(-0.62, -0.1, 0);
+          const ringR = ringL.clone(); ringR.position.x = 0.62;
+          group.add(loop, pad, ringL, ringR);
+        } else if (s === "shoe") {
+          const sole = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.2, 0.54), primaryMat);
+          sole.position.set(0, -0.28, 0);
+          const heel = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.38, 0.48), darkMetal);
+          heel.position.set(-0.38, -0.02, 0);
+          const toe = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), darkMetal);
+          toe.scale.set(1.65, 0.72, 0.96);
+          toe.position.set(0.24, -0.1, 0);
+          const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.34), primaryMat);
+          tongue.position.set(-0.08, 0.14, 0); tongue.rotation.z = 0.35;
+          group.add(sole, heel, toe, tongue);
+        } else {
+          // Hardcover book
+          const cover = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.28, 0.18), primaryMat);
+          const pages = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.2, 0.14), creamMat);
+          pages.position.x = 0.04;
+          const spine = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.28, 0.19), brassMat);
+          spine.position.x = -0.44;
+          group.add(cover, pages, spine);
+        }
+
+        group.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+        return group;
+      }
+
+      function updateMeshSwatch(group, sw) {
+        const mat = group?.userData?.primaryMat;
+        if (!mat) return;
+        mat.color.set(sw.hex);
+        if (typeof sw.metalness === "number") mat.metalness = sw.metalness;
+        if (typeof sw.roughness === "number") mat.roughness = sw.roughness;
+      }
+
+      // ==================== RENDERING ENGINE (HERO + JOURNEY + SCISSOR CARDS + PDP) ====================
+      let renderer = null;
+      let envMap = null;
+      let mainScene, mainCamera, zoneLight, rimLight, floorMesh;
+      let heroProductMesh;
+      const zoneMeshes = [];
+      let pointerX = 0, pointerY = 0, smoothPX = 0, smoothPY = 0;
+
+      // Pedestal card rendering data
+      const cardSceneData = []; // { product, group, pedestal, stageEl, hoverAmt, currentSwatch }
+      let cardsScene, cardsCamera;
+
+      // PDP 360 viewer state
+      let pdpRenderer, pdpScene, pdpCamera, pdpMesh, pdpActiveProduct;
+      let pdpAzimuth = 0.45, pdpPolar = 1.28, pdpDist = 3.4;
+      let pdpDragging = false, pdpLastX = 0, pdpLastY = 0;
+
+      // Celebratory 3D scene
+      let celRenderer, celScene, celCamera, celGroup, celParticles, celRaf = 0;
+
+      function createStudioEnv(r) {
+        const pmrem = new THREE.PMREMGenerator(r);
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x181310);
+        const addPanel = (w, h, color, pos, rot) => {
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+          m.position.set(...pos);
+          m.rotation.set(...rot);
+          envScene.add(m);
+        };
+        addPanel(10, 10, 0xffe4c4, [0, 6, 0], [Math.PI / 2, 0, 0]);
+        addPanel(8, 6, 0xf2a65a, [6, 2, 2], [0, -Math.PI / 2, 0]);
+        addPanel(8, 6, 0x9ec5ff, [-6, 2, -2], [0, Math.PI / 2, 0]);
+        const rt = pmrem.fromScene(envScene, 0.04);
+        pmrem.dispose();
+        return rt.texture;
+      }
+
+      function initWebGL() {
+        const canvas = $("#stageCanvas");
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+        } catch {
+          document.body.classList.add("no-webgl");
+          return false;
+        }
+        if (!renderer || !renderer.getContext()) {
+          document.body.classList.add("no-webgl");
+          return false;
+        }
+
+        state.webglOk = true;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        envMap = createStudioEnv(renderer);
+
+        // Main Hero + Scroll Journey Scene
+        mainScene = new THREE.Scene();
+        mainScene.background = new THREE.Color(0x14110f);
+        mainScene.fog = new THREE.FogExp2(0x14110f, 0.032);
+        mainScene.environment = envMap;
+
+        mainCamera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 80);
+        mainCamera.position.set(0, 1.35, 5.1);
+
+        mainScene.add(new THREE.AmbientLight(0xfff0dd, 0.35));
+
+        zoneLight = new THREE.SpotLight(0xF2A65A, 2.8, 22, Math.PI / 4, 0.55, 1);
+        zoneLight.position.set(2.8, 5.2, 3.2);
+        zoneLight.castShadow = true;
+        zoneLight.shadow.mapSize.set(1024, 1024);
+        mainScene.add(zoneLight);
+        mainScene.add(zoneLight.target);
+
+        rimLight = new THREE.PointLight(0x7fb4ff, 1.4, 18);
+        rimLight.position.set(-3.5, 2.8, -2);
+        mainScene.add(rimLight);
+
+        // Polished reflective floor corridor
+        const floorGeo = new THREE.PlaneGeometry(36, 70);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x161210, metalness: 0.65, roughness: 0.24 });
+        floorMesh = new THREE.Mesh(floorGeo, floorMat);
+        floorMesh.rotation.x = -Math.PI / 2;
+        floorMesh.position.set(0, -0.85, -16);
+        floorMesh.receiveShadow = true;
+        mainScene.add(floorMesh);
+
+        // Hero floating centerpiece (Sable Arc Paper Lamp with warm floor glow)
+        const heroProd = PRODUCTS.find((p) => p.id === "arc-lamp");
+        heroProductMesh = buildProductMesh(heroProd);
+        heroProductMesh.position.set(1.15, 0.65, 0.3);
+        heroProductMesh.scale.setScalar(1.38);
+        mainScene.add(heroProductMesh);
+
+        const heroRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.9, 1.02, 48),
+          new THREE.MeshBasicMaterial({ color: 0xF2A65A, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+        );
+        heroRing.rotation.x = -Math.PI / 2;
+        heroRing.position.set(1.15, -0.84, 0.3);
+        mainScene.add(heroRing);
+
+        // 4 Scroll Journey Zone Pedestals & Products
+        const zoneConfigs = [
+          { id: "apex-5g", pos: [1.3, 0.72, -8.5] },
+          { id: "anc-headphones", pos: [-1.3, 0.72, -16.5] },
+          { id: "espresso-maker", pos: [1.3, 0.72, -24.5] },
+          { id: "day-tote", pos: [-1.3, 0.72, -32.5] }
+        ];
+        const pedMat = new THREE.MeshStandardMaterial({ color: 0x241d19, metalness: 0.35, roughness: 0.42 });
+        zoneConfigs.forEach((zc) => {
+          const prod = PRODUCTS.find((p) => p.id === zc.id);
+          const mesh = buildProductMesh(prod);
+          mesh.position.set(zc.pos[0], zc.pos[1], zc.pos[2]);
+          mesh.scale.setScalar(1.22);
+          mainScene.add(mesh);
+          zoneMeshes.push(mesh);
+
+          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.05, 0.7, 36), pedMat);
+          ped.position.set(zc.pos[0], -0.5, zc.pos[2]);
+          ped.receiveShadow = true;
+          ped.castShadow = true;
+          mainScene.add(ped);
+        });
+
+        // Shared Scissor Renderer Scene for all 24 Pedestal Cards
+        cardsScene = new THREE.Scene();
+        cardsScene.environment = envMap;
+        cardsCamera = new THREE.PerspectiveCamera(34, 1.2, 0.1, 20);
+        cardsCamera.position.set(0, 0.95, 3.6);
+        cardsCamera.lookAt(0, -0.05, 0);
+
+        const cKey = new THREE.DirectionalLight(0xffe9cf, 1.6);
+        cKey.position.set(2.5, 4, 3);
+        cardsScene.add(cKey);
+        cardsScene.add(new THREE.AmbientLight(0xfff4e6, 0.45));
+        const cRim = new THREE.PointLight(0xF2A65A, 1.4, 10);
+        cRim.position.set(-2, 1.5, -2);
+        cardsScene.add(cRim);
+
+        // Separate second renderer for scissor cards overlay
+        const cardsCanvas = $("#cardsCanvas");
+        const cardsRenderer = new THREE.WebGLRenderer({ canvas: cardsCanvas, antialias: true, alpha: true });
+        cardsRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        cardsRenderer.setSize(window.innerWidth, window.innerHeight);
+        cardsRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+        cardsRenderer.toneMappingExposure = 1.15;
+
+        // Build card scene objects (we reuse a single scene & swap visibility per scissor tile!)
+        PRODUCTS.forEach((p) => {
+          const holder = new THREE.Group();
+          const model = buildProductMesh(p);
+          model.position.y = 0.18;
+          model.scale.setScalar(0.85);
+          const ped = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.68, 0.78, 0.18, 32),
+            new THREE.MeshStandardMaterial({ color: 0x2a221d, metalness: 0.45, roughness: 0.38 })
+          );
+          ped.position.y = -0.58;
+          const glowRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.68, 0.74, 32),
+            new THREE.MeshBasicMaterial({ color: 0xF2A65A, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+          );
+          glowRing.rotation.x = -Math.PI / 2;
+          glowRing.position.y = -0.485;
+
+          holder.add(model, ped, glowRing);
+          holder.visible = false;
+          cardsScene.add(holder);
+          cardSceneData.push({ product: p, holder, model, glowRing, stageEl: null, hover: 0 });
+        });
+
+        // Pre-capture 3D thumbnails for Cart drawer!
+        generateCartThumbnails(cardsRenderer);
+
+        // Resize handler
+        window.addEventListener("resize", () => {
+          const w = window.innerWidth, h = window.innerHeight;
+          renderer.setSize(w, h);
+          mainCamera.aspect = w / h;
+          mainCamera.updateProjectionMatrix();
+          cardsRenderer.setSize(w, h);
+          if (pdpRenderer && pdpCamera) {
+            const box = $("#pdpViewer");
+            if (box.clientWidth && box.clientHeight) {
+              pdpRenderer.setSize(box.clientWidth, box.clientHeight);
+              pdpCamera.aspect = box.clientWidth / box.clientHeight;
+              pdpCamera.updateProjectionMatrix();
+            }
+          }
+        });
+
+        // Animation Loop (pauses when tab is hidden)
+        const clock = new THREE.Clock();
+        const tmpColor = new THREE.Color();
+        function animate() {
+          if (document.hidden) return;
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+
+          // Smooth pointer parallax
+          smoothPX += (pointerX - smoothPX) * 0.06;
+          smoothPY += (pointerY - smoothPY) * 0.06;
+
+          // Compute continuous camera path from scrollProgress (0 -> Hero, 1 -> Zone 4)
+          const totalSegs = ZONES.length - 1;
+          const exact = Math.max(0, Math.min(totalSegs, state.scrollProgress * totalSegs));
+          const i0 = Math.floor(exact);
+          const i1 = Math.min(totalSegs, i0 + 1);
+          const f = exact - i0;
+          const easeF = f * f * (3 - 2 * f);
+
+          const z0 = ZONES[i0], z1 = ZONES[i1];
+          const cx = z0.cam[0] + (z1.cam[0] - z0.cam[0]) * easeF + (reducedMotion ? 0 : smoothPX * 0.45);
+          const cy = z0.cam[1] + (z1.cam[1] - z0.cam[1]) * easeF + (reducedMotion ? 0 : -smoothPY * 0.25);
+          const cz = z0.cam[2] + (z1.cam[2] - z0.cam[2]) * easeF;
+
+          const tx = z0.target[0] + (z1.target[0] - z0.target[0]) * easeF;
+          const ty = z0.target[1] + (z1.target[1] - z0.target[1]) * easeF;
+          const tz = z0.target[2] + (z1.target[2] - z0.target[2]) * easeF;
+
+          mainCamera.position.set(cx, cy, cz);
+          mainCamera.lookAt(tx, ty, tz);
+
+          tmpColor.setHex(z0.bg).lerp(new THREE.Color(z1.bg), easeF);
+          mainScene.background.copy(tmpColor);
+          mainScene.fog.color.copy(tmpColor);
+
+          zoneLight.color.setHex(z0.light).lerp(new THREE.Color(z1.light), easeF);
+          zoneLight.position.set(tx + 2.2, 5.2, tz + 3.0);
+          zoneLight.target.position.set(tx, 0.5, tz);
+          rimLight.position.set(tx - 3.2, 2.5, tz - 1.5);
+
+          if (!reducedMotion) {
+            heroProductMesh.rotation.y = t * 0.42;
+            heroProductMesh.position.y = 0.62 + Math.sin(t * 1.4) * 0.09;
+            zoneMeshes.forEach((m, idx) => {
+              m.rotation.y = t * 0.45 + idx;
+              m.position.y = 0.72 + Math.sin(t * 1.3 + idx) * 0.06;
+            });
+          }
+
+          renderer.render(mainScene, mainCamera);
+
+          // Render visible 3D pedestal cards via scissor
+          renderVisibleCardScissor(cardsRenderer, t);
+
+          // Render PDP 360 viewer if open
+          if ($("#pdpModal").classList.contains("open") && pdpRenderer && pdpMesh) {
+            if (!pdpDragging && !reducedMotion) pdpAzimuth += 0.004;
+            pdpCamera.position.set(
+              pdpDist * Math.sin(pdpPolar) * Math.sin(pdpAzimuth),
+              pdpDist * Math.cos(pdpPolar),
+              pdpDist * Math.sin(pdpPolar) * Math.cos(pdpAzimuth)
+            );
+            pdpCamera.lookAt(0, 0, 0);
+            pdpRenderer.render(pdpScene, pdpCamera);
+            updateHotspotPositions();
+          }
+        }
+
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) {
+            clock.getDelta();
+            requestAnimationFrame(animate);
+          }
+        });
+        requestAnimationFrame(animate);
+        return true;
+      }
+
+      const thumbCache = {};
+      function generateCartThumbnails(cardsRenderer) {
+        const w = 120, h = 120;
+        const rt = new THREE.WebGLRenderTarget(w, h);
+        const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
+        cam.position.set(0.6, 0.6, 2.6);
+        cam.lookAt(0, 0.05, 0);
+        const oldTarget = cardsRenderer.getRenderTarget();
+        const pixels = new Uint8Array(w * h * 4);
+        const tmpC = document.createElement("canvas");
+        tmpC.width = w; tmpC.height = h;
+        const ctx = tmpC.getContext("2d");
+
+        cardSceneData.forEach((item) => {
+          item.holder.visible = true;
+          item.holder.rotation.y = 0.4;
+          cardsRenderer.setRenderTarget(rt);
+          cardsRenderer.setScissorTest(false);
+          cardsRenderer.clear();
+          cardsRenderer.render(cardsScene, cam);
+          cardsRenderer.readRenderTargetPixels(rt, 0, 0, w, h, pixels);
+          const imgData = ctx.createImageData(w, h);
+          // Flip Y from WebGL pixel buffer
+          for (let y = 0; y < h; y++) {
+            const srcRow = (h - 1 - y) * w * 4;
+            imgData.data.set(pixels.subarray(srcRow, srcRow + w * 4), y * w * 4);
+          }
+          ctx.putImageData(imgData, 0, 0);
+          thumbCache[item.product.id] = tmpC.toDataURL("image/png");
+          item.holder.visible = false;
+        });
+
+        cardsRenderer.setRenderTarget(oldTarget);
+        rt.dispose();
+      }
+
+      function renderVisibleCardScissor(cardsRenderer, t) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        cardsRenderer.setScissorTest(false);
+        cardsRenderer.clear();
+
+        let renderedAny = false;
+        for (const item of cardSceneData) {
+          if (!item.stageEl || !item.stageEl.isConnected) continue;
+          const rect = item.stageEl.getBoundingClientRect();
+          if (rect.bottom < 0 || rect.top > vh || rect.width <= 0 || rect.height <= 0) continue;
+
+          if (!renderedAny) {
+            cardsRenderer.setScissorTest(true);
+            renderedAny = true;
+          }
+
+          const left = Math.max(0, Math.floor(rect.left));
+          const bottom = Math.floor(vh - rect.bottom);
+          const width = Math.floor(rect.width);
+          const height = Math.floor(rect.height);
+
+          cardsRenderer.setViewport(rect.left, vh - rect.bottom, rect.width, rect.height);
+          cardsRenderer.setScissor(left, Math.max(0, bottom), width, height);
+
+          cardsCamera.aspect = rect.width / rect.height;
+          cardsCamera.updateProjectionMatrix();
+
+          const targetHover = item.stageEl.matches(":hover") ? 1 : 0;
+          item.hover += (targetHover - item.hover) * 0.14;
+
+          item.holder.visible = true;
+          item.model.position.y = 0.18 + item.hover * 0.16;
+          item.model.rotation.x = item.hover * 0.16;
+          item.model.rotation.y = reducedMotion ? 0.45 : t * (0.5 + item.hover * 1.1);
+          item.glowRing.material.opacity = 0.18 + item.hover * 0.55;
+
+          cardsRenderer.render(cardsScene, cardsCamera);
+          item.holder.visible = false;
+        }
+        cardsRenderer.setScissorTest(false);
+      }
+
+      // ==================== FILTERS & 3D PEDESTAL GRID ====================
+      function renderFilters() {
+        const cats = ["All", ...new Set(PRODUCTS.map((p) => p.category))];
+        $("#categoryFilters").innerHTML =
+          `<span class="chip-label">Category</span>` +
+          cats.map((c) => `<button class="f-chip ${state.category === c ? "active" : ""}" data-cat="${c}">${c}</button>`).join("");
+
+        const mats = ["All", "Titanium & Glass", "Aluminum", "Ceramic & Wood", "Leather & Wool", "Steel & Polymer"];
+        $("#materialFilters").innerHTML =
+          `<span class="chip-label">Material</span>` +
+          mats.map((m) => `<button class="f-chip ${state.material === m ? "active" : ""}" data-mat="${m}">${m}</button>`).join("");
+
+        const prices = [
+          { id: "All", label: "Any Price" },
+          { id: "0-2500", label: "Under ₹2,500" },
+          { id: "2500-15000", label: "₹2,500 – ₹15,000" },
+          { id: "15000-999999", label: "Over ₹15,000" }
+        ];
+        $("#priceFilters").innerHTML =
+          `<span class="chip-label">Price</span>` +
+          prices.map((pr) => `<button class="f-chip ${state.priceRange === pr.id ? "active" : ""}" data-price="${pr.id}">${pr.label}</button>`).join("");
+      }
+
+      function getFilteredProducts() {
+        const q = state.query.trim().toLowerCase();
+        return PRODUCTS.filter((p) => {
+          if (state.category !== "All" && p.category !== state.category) return false;
+          if (state.material !== "All" && p.material !== state.material) return false;
+          if (state.priceRange !== "All") {
+            const [mn, mx] = state.priceRange.split("-").map(Number);
+            if (p.price < mn || p.price > mx) return false;
+          }
+          if (q && !`${p.name} ${p.brand} ${p.category} ${p.material} ${p.desc}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+      }
+
+      function renderGrid() {
+        const list = getFilteredProducts();
+        const grid = $("#pedestalGrid");
+
+        cardSceneData.forEach((d) => { d.stageEl = null; });
+
+        if (!list.length) {
+          grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:56px 16px;color:var(--stone);">No pieces match your current filters. <button class="btn-ghost" id="resetGridBtn" style="margin-left:10px;padding:7px 14px;">Reset filters</button></div>`;
+          return;
+        }
+
+        grid.innerHTML = list.map((p, idx) => {
+          const swIdx = state.cardSwatches[p.id] || 0;
+          return `
+            <article class="p-card entering" style="animation-delay:${Math.min(idx * 28, 260)}ms">
+              <div class="card-3d-stage" data-inspect="${p.id}" data-stage-id="${p.id}" role="button" tabindex="0" aria-label="Inspect ${p.name} in 3D">
+                <span class="p-badge">${p.badge}</span>
+                <img class="fallback-photo" src="${p.img}" alt="${p.name}" loading="lazy" />
+                <span class="p-360-hint">360° ↻</span>
+              </div>
+              <div class="p-meta">
+                <span class="p-cat">${p.category} · ${p.material}</span>
+                <h3 class="p-title" data-inspect="${p.id}">${p.name}</h3>
+                <p class="p-sub">${p.brand} · ★ ${p.rating}</p>
+                <div class="p-swatches">
+                  ${p.swatches.map((sw, sIdx) => `
+                    <button class="swatch ${sIdx === swIdx ? "active" : ""}" style="background:${sw.hex}" data-card-sw="${p.id}:${sIdx}" aria-label="${sw.name}"></button>
+                  `).join("")}
+                </div>
+                <div class="p-foot">
+                  <div>
+                    <span class="p-price">${money(p.price)}</span>
+                    <span class="p-mrp">${money(p.mrp)}</span>
+                  </div>
+                  <button class="p-add-btn" data-add="${p.id}">+ Cart</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join("");
+
+        // Bind DOM stage boxes to WebGL scissor items
+        $$("[data-stage-id]").forEach((el) => {
+          const item = cardSceneData.find((d) => d.product.id === el.dataset.stageId);
+          if (item) {
+            item.stageEl = el;
+            const sw = item.product.swatches[state.cardSwatches[item.product.id] || 0];
+            updateMeshSwatch(item.model, sw);
+          }
+        });
+      }
+
+      // ==================== 360° PRODUCT DETAIL VIEWER ====================
+      function initPdpRenderer() {
+        if (pdpRenderer || !state.webglOk) return;
+        const canvas = $("#pdpCanvas");
+        const box = $("#pdpViewer");
+        pdpRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        pdpRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        pdpRenderer.setSize(box.clientWidth || 560, box.clientHeight || 520);
+        pdpRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+        pdpRenderer.toneMappingExposure = 1.18;
+
+        pdpScene = new THREE.Scene();
+        pdpScene.environment = envMap;
+        pdpCamera = new THREE.PerspectiveCamera(40, (box.clientWidth || 560) / (box.clientHeight || 520), 0.1, 40);
+
+        pdpScene.add(new THREE.AmbientLight(0xfff1e0, 0.48));
+        const key = new THREE.DirectionalLight(0xffe4c4, 1.8);
+        key.position.set(3, 5, 4);
+        pdpScene.add(key);
+        const rim = new THREE.PointLight(0xF2A65A, 1.8, 14);
+        rim.position.set(-3, 2, -3);
+        pdpScene.add(rim);
+
+        // Drag to rotate + Wheel/Pinch to zoom
+        canvas.addEventListener("pointerdown", (e) => {
+          pdpDragging = true;
+          pdpLastX = e.clientX; pdpLastY = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener("pointermove", (e) => {
+          if (!pdpDragging) return;
+          pdpAzimuth -= (e.clientX - pdpLastX) * 0.01;
+          pdpPolar = Math.max(0.45, Math.min(2.35, pdpPolar - (e.clientY - pdpLastY) * 0.008));
+          pdpLastX = e.clientX; pdpLastY = e.clientY;
+        });
+        canvas.addEventListener("pointerup", () => { pdpDragging = false; });
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          pdpDist = Math.max(1.9, Math.min(5.8, pdpDist + e.deltaY * 0.003));
+        }, { passive: false });
+
+        let pinchStart = 0;
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 2) {
+            pinchStart = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          }
+        }, { passive: true });
+        canvas.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 2 && pinchStart) {
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            pdpDist = Math.max(1.9, Math.min(5.8, pdpDist - (d - pinchStart) * 0.01));
+            pinchStart = d;
+          }
+        }, { passive: true });
+      }
+
+      function updateHotspotPositions() {
+        if (!pdpActiveProduct || !pdpCamera || !pdpMesh) return;
+        const box = $("#pdpViewer");
+        const w = box.clientWidth, h = box.clientHeight;
+        if (!w || !h) return;
+        const dots = $$(".hotspot-dot");
+        pdpActiveProduct.hotspots.forEach((hs, idx) => {
+          const dot = dots[idx];
+          if (!dot) return;
+          const v = new THREE.Vector3(...hs.pos).multiplyScalar(1.35);
+          v.project(pdpCamera);
+          dot.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+          dot.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+          dot.style.display = v.z < 1 ? "block" : "none";
+        });
+      }
+
+      function openPDP(productId) {
+        const p = PRODUCTS.find((x) => x.id === productId);
+        if (!p) return;
+        pdpActiveProduct = p;
+        const swIdx = state.cardSwatches[p.id] || 0;
+
+        $("#pdpCategory").textContent = `${p.category} · ${p.material}`;
+        $("#pdpTitle").textContent = p.name;
+        $("#pdpBrand").textContent = `${p.brand} · ★ ${p.rating} · ${p.badge}`;
+        $("#pdpDesc").textContent = p.desc;
+        $("#pdpPrice").textContent = money(p.price);
+        $("#pdpMrp").textContent = `M.R.P. ${money(p.mrp)}`;
+        $("#pdpAddBtn").dataset.add = p.id;
+        $("#pdpFallback").innerHTML = `<img src="${p.img}" alt="${p.name}" />`;
+
+        $("#pdpSpecs").innerHTML = Object.entries(p.specs)
+          .map(([k, v]) => `<div class="spec-line"><span>${k}</span><strong>${v}</strong></div>`)
+          .join("");
+
+        $("#pdpSwatches").innerHTML = p.swatches.map((sw, idx) => `
+          <button class="mat-pill ${idx === swIdx ? "active" : ""}" data-pdp-sw="${idx}">
+            <span class="swatch" style="background:${sw.hex}"></span>
+            <span>${sw.name}</span>
+          </button>
+        `).join("");
+
+        $("#hotspotLayer").innerHTML = p.hotspots.map((hs, idx) => `
+          <button class="hotspot-dot" data-hs="${idx}" aria-label="${hs.title}"></button>
+        `).join("");
+        $("#hotspotNote").classList.remove("open");
+
+        $("#backdrop").classList.add("open");
+        $("#pdpModal").classList.add("open");
+
+        initPdpRenderer();
+        if (state.webglOk && pdpScene) {
+          if (pdpMesh) pdpScene.remove(pdpMesh);
+          pdpMesh = buildProductMesh(p, p.swatches[swIdx]);
+          pdpMesh.scale.setScalar(1.35);
+          pdpScene.add(pdpMesh);
+          pdpAzimuth = 0.45; pdpPolar = 1.28; pdpDist = 3.4;
+          const box = $("#pdpViewer");
+          pdpRenderer.setSize(box.clientWidth || 560, box.clientHeight || 520);
+          pdpCamera.aspect = (box.clientWidth || 560) / (box.clientHeight || 520);
+          pdpCamera.updateProjectionMatrix();
+        }
+      }
+
+      function closeAllModals() {
+        $("#backdrop").classList.remove("open");
+        $("#pdpModal").classList.remove("open");
+        $("#cartDrawer").classList.remove("open");
+        $("#checkoutModal").classList.remove("open");
+        stopArRoom();
+        if (celRaf) { cancelAnimationFrame(celRaf); celRaf = 0; }
+      }
+
+      // AR Room Preview
+      let arStream = null;
+      async function toggleArRoom() {
+        const viewer = $("#pdpViewer");
+        const btn = $("#arToggleBtn");
+        if (viewer.classList.contains("ar-room")) {
+          stopArRoom();
+          return;
+        }
+        viewer.classList.add("ar-room");
+        btn.textContent = "Exit room view";
+        if (navigator.mediaDevices?.getUserMedia) {
+          try {
+            arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            $("#arVideo").srcObject = arStream;
+            viewer.classList.add("ar-live");
+            toast("Live AR camera enabled");
+            return;
+          } catch {}
+        }
+        toast("Simulated room lighting preview active");
+      }
+      function stopArRoom() {
+        const viewer = $("#pdpViewer");
+        viewer.classList.remove("ar-room", "ar-live");
+        $("#arToggleBtn").textContent = "View in your room";
+        if (arStream) {
+          arStream.getTracks().forEach((t) => t.stop());
+          arStream = null;
+        }
+      }
+
+      // ==================== CART & FLY-TO-CART ====================
+      function flyToCart(sourceEl) {
+        if (reducedMotion || !sourceEl) return;
+        const from = sourceEl.getBoundingClientRect();
+        const to = $("#openCartBtn").getBoundingClientRect();
+        const orb = document.createElement("div");
+        orb.className = "fly-orb";
+        orb.style.left = `${from.left + from.width / 2 - 17}px`;
+        orb.style.top = `${from.top + from.height / 2 - 17}px`;
+        document.body.appendChild(orb);
+        const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+        const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+        const anim = orb.animate(
+          [
+            { transform: "translate(0, 0) scale(1)", opacity: 1 },
+            { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 60}px) scale(0.85)`, opacity: 0.95 },
+            { transform: `translate(${dx}px, ${dy}px) scale(0.25)`, opacity: 0.2 }
+          ],
+          { duration: 620, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+        anim.onfinish = () => orb.remove();
+      }
+
+      function addToCart(productId, sourceEl) {
+        const p = PRODUCTS.find((x) => x.id === productId);
+        if (!p) return;
+        const swIdx = state.cardSwatches[p.id] || 0;
+        const finish = p.swatches[swIdx]?.name || p.swatches[0].name;
+        const existing = cart.find((c) => c.id === p.id && c.finish === finish);
+        if (existing) existing.qty += 1;
+        else cart.push({ id: p.id, finish, qty: 1 });
+        saveCart();
+        renderCart();
+        flyToCart(sourceEl);
+        toast(`${p.name} (${finish}) added to bag`);
+      }
+
+      function renderCart() {
+        const totalQty = cart.reduce((s, c) => s + c.qty, 0);
+        $("#cartCount").textContent = totalQty;
+
+        if (!cart.length) {
+          $("#cartList").innerHTML = `<p style="text-align:center;padding:42px 12px;color:var(--stone);">Your 3D showroom bag is empty. Inspect any piece to add it.</p>`;
+          $("#cartFoot").innerHTML = "";
+          return;
+        }
+
+        let subtotal = 0;
+        $("#cartList").innerHTML = cart.map((item, idx) => {
+          const p = PRODUCTS.find((x) => x.id === item.id);
+          if (!p) return "";
+          subtotal += p.price * item.qty;
+          const thumbSrc = thumbCache[p.id] || p.img;
+          return `
+            <div class="cart-item">
+              <div class="cart-3d-thumb"><img src="${thumbSrc}" alt="${p.name}" /></div>
+              <div>
+                <strong style="font-size:14px;">${p.name}</strong>
+                <div style="font-size:12px;color:var(--stone);">${item.finish} · ${money(p.price)}</div>
+                <div class="qty-ctrl">
+                  <button data-c-delta="${idx}:-1" aria-label="Decrease quantity">−</button>
+                  <span>${item.qty}</span>
+                  <button data-c-delta="${idx}:1" aria-label="Increase quantity">+</button>
+                </div>
+              </div>
+              <button style="border:0;background:transparent;color:var(--danger);font-size:12px;" data-c-del="${idx}">Remove</button>
+            </div>
+          `;
+        }).join("");
+
+        const shipping = subtotal >= 1999 ? 0 : 99;
+        $("#cartFoot").innerHTML = `
+          <div class="total-row"><span>Subtotal (${totalQty} items)</span><span>${money(subtotal)}</span></div>
+          <div class="total-row"><span>White-Glove Delivery</span><span>${shipping === 0 ? "Complimentary" : money(shipping)}</span></div>
+          <div class="total-row grand"><span>Total</span><span>${money(subtotal + shipping)}</span></div>
+          <button class="btn-primary" style="width:100%;margin-top:10px;" id="startCheckoutBtn">Proceed to Checkout</button>
+        `;
+      }
+
+      // ==================== CHECKOUT & CELEBRATORY 3D MOMENT ====================
+      function openCheckout() {
+        if (!cart.length) return;
+        closeAllModals();
+        const subtotal = cart.reduce((s, i) => {
+          const p = PRODUCTS.find((x) => x.id === i.id);
+          return s + (p ? p.price * i.qty : 0);
+        }, 0);
+        const total = subtotal + (subtotal >= 1999 ? 0 : 99);
+
+        $("#checkoutContent").innerHTML = `
+          <form id="checkoutForm">
+            <div class="form-grid">
+              <label class="field">Full Name<input name="name" required value="Kushal Singla" /></label>
+              <label class="field">Phone<input name="phone" required placeholder="+91 98765 43210" /></label>
+              <label class="field full">Delivery Address<input name="address" required placeholder="42, 12th Main, Indiranagar, Bengaluru 560001" /></label>
+              <label class="field">Delivery Speed
+                <select name="delivery">
+                  <option value="standard">Complimentary Express (1–2 Days)</option>
+                  <option value="sameday">Same-Day Atelier Courier</option>
+                </select>
+              </label>
+              <label class="field">Payment Method
+                <select name="payment">
+                  <option value="upi">UPI (PhonePe / GPay / BHIM)</option>
+                  <option value="card">Credit / Debit Card</option>
+                  <option value="cod">Pay on Delivery</option>
+                </select>
+              </label>
+            </div>
+            <div class="total-row grand" style="margin:12px 0 18px;"><span>Order Total</span><span>${money(total)}</span></div>
+            <button class="btn-primary" type="submit" style="width:100%;">Place Order · ${money(total)}</button>
+          </form>
+        `;
+        $("#backdrop").classList.add("open");
+        $("#checkoutModal").classList.add("open");
+
+        $("#checkoutForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const name = new FormData(e.target).get("name") || "Kushal";
+          const orderNo = "KK-" + Math.floor(100000 + Math.random() * 899999);
+          cart = [];
+          saveCart();
+          renderCart();
+
+          $("#checkoutContent").innerHTML = `
+            <canvas id="celebrateCanvas"></canvas>
+            <div style="text-align:center;">
+              <p class="eyebrow">Order Confirmed · ${orderNo}</p>
+              <h4 style="font-family:var(--display);font-size:34px;font-weight:500;margin:0 0 8px;">Thank you, ${String(name).split(" ")[0]}.</h4>
+              <p style="color:var(--stone);font-size:14px;margin:0 0 18px;">Your KushalKart pieces are being prepared with white-glove packaging.</p>
+              <button class="btn-primary" id="doneCheckoutBtn">Return to Showroom</button>
+            </div>
+          `;
+          $("#doneCheckoutBtn").addEventListener("click", closeAllModals);
+          startCelebration3D();
+        });
+      }
+
+      function startCelebration3D() {
+        if (!state.webglOk) return;
+        const canvas = $("#celebrateCanvas");
+        if (!canvas) return;
+        celRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        celRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        celRenderer.setSize(canvas.clientWidth || 540, 220);
+
+        celScene = new THREE.Scene();
+        celScene.environment = envMap;
+        celCamera = new THREE.PerspectiveCamera(42, (canvas.clientWidth || 540) / 220, 0.1, 30);
+        celCamera.position.set(0, 0.4, 4.2);
+
+        celScene.add(new THREE.AmbientLight(0xffe8cc, 0.6));
+        const light = new THREE.PointLight(0xF2A65A, 2.5, 16);
+        light.position.set(2, 3, 3);
+        celScene.add(light);
+
+        celGroup = new THREE.Group();
+        const gold = new THREE.MeshStandardMaterial({ color: 0xf2a65a, metalness: 0.9, roughness: 0.18 });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), gold);
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.03, 14, 48), gold);
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.02, 14, 48), gold);
+        ring2.rotation.x = Math.PI / 3;
+        celGroup.add(gem, ring1, ring2);
+        celScene.add(celGroup);
+
+        const pGeo = new THREE.BufferGeometry();
+        const count = 90;
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 5;
+          pos[i * 3 + 1] = (Math.random() - 0.5) * 3;
+          pos[i * 3 + 2] = (Math.random() - 0.5) * 3;
+        }
+        pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        celParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xf2a65a, size: 0.065 }));
+        celScene.add(celParticles);
+
+        const spin = () => {
+          if (!$("#checkoutModal").classList.contains("open")) return;
+          celRaf = requestAnimationFrame(spin);
+          if (!reducedMotion) {
+            celGroup.rotation.y += 0.022;
+            celGroup.children[1].rotation.x += 0.015;
+            celGroup.children[2].rotation.y -= 0.018;
+            celParticles.rotation.y += 0.005;
+          }
+          celRenderer.render(celScene, celCamera);
+        };
+        spin();
+      }
+
+      // ==================== SCROLL & INTERACTION WIRING ====================
+      function updateScrollJourney() {
+        const journeyEnd = $("#collection").offsetTop - window.innerHeight * 0.45;
+        const y = window.scrollY;
+        state.scrollProgress = journeyEnd > 0 ? Math.max(0, Math.min(1, y / journeyEnd)) : 0;
+
+        // Determine active zone indicator
+        const zones = $$(".journey-zone");
+        let activeName = "Hero";
+        let activeIdx = 0;
+        if (y > window.innerHeight * 0.45 && y < $("#collection").offsetTop - 160) {
+          $("#journeyRail").classList.add("visible");
+          zones.forEach((z, idx) => {
+            const r = z.getBoundingClientRect();
+            const inView = r.top < window.innerHeight * 0.65 && r.bottom > window.innerHeight * 0.35;
+            z.classList.toggle("in-view", inView);
+            if (inView) {
+              activeIdx = idx;
+              activeName = ZONES[idx + 1].name;
+            }
+          });
+        } else {
+          $("#journeyRail").classList.remove("visible");
+          if (y >= $("#collection").offsetTop - 160) activeName = "Showroom (24)";
+        }
+        $("#zoneLabel").textContent = activeName;
+        $$(".rail-dot").forEach((d, idx) => d.classList.toggle("active", idx === activeIdx));
+      }
+
+      function bindEvents() {
+        window.addEventListener("pointermove", (e) => {
+          pointerX = e.clientX / window.innerWidth - 0.5;
+          pointerY = e.clientY / window.innerHeight - 0.5;
+        }, { passive: true });
+
+        window.addEventListener("scroll", updateScrollJourney, { passive: true });
+
+        $("#homeBrandBtn").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+        $("#shopCollectionBtn").addEventListener("click", () => $("#collection").scrollIntoView({ behavior: "smooth" }));
+        $("#heroInspectBtn").addEventListener("click", () => openPDP("arc-lamp"));
+
+        $$("[data-jump]").forEach((b) => b.addEventListener("click", () => {
+          const target = $(b.dataset.jump);
+          if (target) target.scrollIntoView({ behavior: "smooth" });
+        }));
+
+        $$("[data-zone-idx]").forEach((dot) => dot.addEventListener("click", () => {
+          const z = $(`.journey-zone[data-zone="${dot.dataset.zoneIdx}"]`);
+          if (z) z.scrollIntoView({ behavior: "smooth" });
+        }));
+
+        $("#searchInput").addEventListener("input", (e) => {
+          state.query = e.target.value;
+          renderGrid();
+        });
+
+        $("#openCartBtn").addEventListener("click", () => {
+          renderCart();
+          $("#backdrop").classList.add("open");
+          $("#cartDrawer").classList.add("open");
+        });
+        $("#closeCartBtn").addEventListener("click", closeAllModals);
+        $("#closePdpBtn").addEventListener("click", closeAllModals);
+        $("#closeCheckoutBtn").addEventListener("click", closeAllModals);
+        $("#backdrop").addEventListener("click", closeAllModals);
+        $("#arToggleBtn").addEventListener("click", toggleArRoom);
+
+        document.addEventListener("click", (e) => {
+          const cat = e.target.closest("[data-cat]");
+          if (cat) { state.category = cat.dataset.cat; renderFilters(); renderGrid(); return; }
+
+          const mat = e.target.closest("[data-mat]");
+          if (mat) { state.material = mat.dataset.mat; renderFilters(); renderGrid(); return; }
+
+          const pr = e.target.closest("[data-price]");
+          if (pr) { state.priceRange = pr.dataset.price; renderFilters(); renderGrid(); return; }
+
+          if (e.target.id === "resetGridBtn") {
+            state.category = "All"; state.material = "All"; state.priceRange = "All"; state.query = "";
+            $("#searchInput").value = "";
+            renderFilters(); renderGrid();
+            return;
+          }
+
+          const cardSw = e.target.closest("[data-card-sw]");
+          if (cardSw) {
+            e.stopPropagation();
+            const [pid, idxStr] = cardSw.dataset.cardSw.split(":");
+            state.cardSwatches[pid] = Number(idxStr);
+            renderGrid();
+            return;
+          }
+
+          const insp = e.target.closest("[data-inspect]");
+          if (insp) { openPDP(insp.dataset.inspect); return; }
+
+          const add = e.target.closest("[data-add]");
+          if (add) { addToCart(add.dataset.add, add); return; }
+
+          const pdpSw = e.target.closest("[data-pdp-sw]");
+          if (pdpSw && pdpActiveProduct) {
+            const idx = Number(pdpSw.dataset.pdpSw);
+            state.cardSwatches[pdpActiveProduct.id] = idx;
+            $$("[data-pdp-sw]").forEach((b, i) => b.classList.toggle("active", i === idx));
+            updateMeshSwatch(pdpMesh, pdpActiveProduct.swatches[idx]);
+            renderGrid();
+            return;
+          }
+
+          const hs = e.target.closest("[data-hs]");
+          if (hs && pdpActiveProduct) {
+            const info = pdpActiveProduct.hotspots[Number(hs.dataset.hs)];
+            if (info) {
+              $("#hsTitle").textContent = info.title;
+              $("#hsBody").textContent = info.text;
+              $("#hotspotNote").classList.add("open");
+              $$(".hotspot-dot").forEach((d, i) => d.classList.toggle("active", i === Number(hs.dataset.hs)));
+            }
+            return;
+          }
+
+          const cDelta = e.target.closest("[data-c-delta]");
+          if (cDelta) {
+            const [idx, d] = cDelta.dataset.cDelta.split(":").map(Number);
+            cart[idx].qty += d;
+            if (cart[idx].qty <= 0) cart.splice(idx, 1);
+            saveCart(); renderCart();
+            return;
+          }
+
+          const cDel = e.target.closest("[data-c-del]");
+          if (cDel) {
+            cart.splice(Number(cDel.dataset.cDel), 1);
+            saveCart(); renderCart();
+            return;
+          }
+
+          if (e.target.id === "startCheckoutBtn") { openCheckout(); }
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") closeAllModals();
+        });
+      }
+
+      // ==================== BOOTSTRAP ====================
+      window.addEventListener("DOMContentLoaded", () => {
+        if (window.THREE) initWebGL();
+        else document.body.classList.add("no-webgl");
+        renderFilters();
+        renderGrid();
+        renderCart();
+        updateScrollJourney();
+        bindEvents();
+        if (window.location.hash) {
+          const target = $(window.location.hash);
+          if (target) window.scrollTo({ top: target.offsetTop, behavior: "instant" });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
